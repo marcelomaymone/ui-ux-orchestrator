@@ -1,10 +1,10 @@
 [bmod]
 code = "uiux"
-version = "3.0.0"
+version = "3.1.0"
 update_source = "github:marcelomaymone/ui-ux-orquestrator/skills"
 required_skills = [{ skill = "bmad", version = "7.0.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
 pre_install_message = ""
-post_install_message = "UI/UX Orchestrator v3.0.0 pronta: governança pré-código ASD-STE100, STRIDE, SOLID, tokens Dual-Spec W3C DTCG/Sally, GSAP, Motion Choreography e Three.js procedural."
+post_install_message = "UI/UX Orchestrator v3.1.0 pronta: governança pré-código ASD-STE100, STRIDE, SOLID, tokens Dual-Spec W3C DTCG/Sally, GSAP, Motion Choreography e Three.js procedural."
 
 [bmod.config_defaults]
 subagent_policy = "ask"

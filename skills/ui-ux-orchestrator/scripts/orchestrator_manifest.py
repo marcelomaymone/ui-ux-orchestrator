@@ -28,10 +28,10 @@ VALID_GATE_VALUES: frozenset[str] = frozenset({
     "PASSED", "FAILED", "PENDING", "NOT_APPLICABLE_STATIC",
 })
 
-BMAD_RULES_BLOCK_START = "# BEGIN ui-ux-orchestrator v3.0.0 hooks"
-BMAD_RULES_BLOCK_END = "# END ui-ux-orchestrator v3.0.0 hooks"
-BMAD_CONFIG_BLOCK_START = "# BEGIN ui-ux-orchestrator v3.0.0 config"
-BMAD_CONFIG_BLOCK_END = "# END ui-ux-orchestrator v3.0.0 config"
+BMAD_RULES_BLOCK_START = "# BEGIN ui-ux-orchestrator v3.1.0 hooks"
+BMAD_RULES_BLOCK_END = "# END ui-ux-orchestrator v3.1.0 hooks"
+BMAD_CONFIG_BLOCK_START = "# BEGIN ui-ux-orchestrator v3.1.0 config"
+BMAD_CONFIG_BLOCK_END = "# END ui-ux-orchestrator v3.1.0 config"
 
 
 def _utc_now() -> str:

@@ -57,7 +57,7 @@ class TestSkillIntegrity(unittest.TestCase):
         customize = (SKILL_ROOT / "customize.toml").read_text(encoding="utf-8")
         routing = (SKILL_ROOT / "help" / "routing.toml").read_text(encoding="utf-8")
         self.assertIn('code = "uiux"', bmod)
-        self.assertIn('version = "3.0.0"', bmod)
+        self.assertIn('version = "3.1.0"', bmod)
         self.assertIn("[module]", routing)
         self.assertIn("[[slots]]", routing)
         self.assertIn('target = "method"', routing)
@@ -85,8 +85,8 @@ class TestSkillIntegrity(unittest.TestCase):
             "_bmad/custom/config.toml",
             "_bmad/custom/rules.toml",
             "AGENTS.md",
-            "docs/research/coletanea_skills_ui_ux.md",
-            "docs/research/roteiro-original-sop.md",
+            "docs/pesquisa/coletanea_skills_ui_ux.md",
+            "docs/pesquisa/roteiro_original_sop.md",
             "skills/ui-ux-orchestrator/SKILL.md",
             "skills/ui-ux-orchestrator/bmod.toml",
             "skills/ui-ux-orchestrator/customize.toml",

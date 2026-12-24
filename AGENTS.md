@@ -1,6 +1,6 @@
 # Diretrizes do Repositório (`AGENTS.md`)
 
-Você está trabalhando no repositório oficial da Skill **`ui-ux-orchestrator` v3.0.0**. Siga rigorosamente estas regras ao evoluir qualquer arquivo do projeto:
+Você está trabalhando no repositório oficial da Skill **`ui-ux-orchestrator` v3.1.0**. Siga rigorosamente estas regras ao evoluir qualquer arquivo do projeto:
 
 1. **Orçamento Estrito de Contexto e Escrita em ASD-STE100 Estrito:**
    - O arquivo principal `skills/ui-ux-orchestrator/SKILL.md` deve permanecer **estritamente abaixo de 2.000 tokens** (`< 7.500` bytes).

@@ -1,4 +1,4 @@
-# BEGIN ui-ux-orchestrator v3.0.0 config
+# BEGIN ui-ux-orchestrator v3.1.0 config
 [modules.core-tools]
 design_system = "{project-root}/docs/DESIGN_SYSTEM.md"
-# END ui-ux-orchestrator v3.0.0 config
+# END ui-ux-orchestrator v3.1.0 config

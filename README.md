@@ -1,4 +1,4 @@
-# UI/UX Orchestrator Skill (`ui-ux-orchestrator` v3.0.0)
+# UI/UX Orchestrator Skill (`ui-ux-orchestrator` v3.1.0)
 
 Repositório oficial da **`ui-ux-orchestrator`**, uma Skill modular, determinística e econômica em tokens para engenharia de interfaces web de alta performance com **Orquestração Dual (BMAD v7.3 e Standalone)**, **GSAP**, **Motion Choreography** e **Three.js Procedural**:
 
@@ -26,9 +26,9 @@ ui-ux-orchestrator/
 │       └── rules.toml                                    # Regras [[rules]] para PM, UX (Sally) e Arquiteto (Winston)
 ├── AGENTS.md                                             # Regras de engenharia, STE estrito e teto < 2k tokens
 ├── docs/
-│   └── research/
+│   └── pesquisa/
 │       ├── coletanea_skills_ui_ux.md                     # Dossiê comparativo das top 14 Skills de UI/UX
-│       └── roteiro-original-sop.md                       # Roteiro SOP original (7 Fases, 9 Estados, 7 Arquétipos)
+│       └── roteiro_original_sop.md                       # Roteiro SOP original (7 Fases, 9 Estados, 7 Arquétipos)
 ├── skills/
 │   └── ui-ux-orchestrator/
 │       ├── SKILL.md                                      # Maestro (< 2.000 tokens, 4 Modos, 3 Tiers, 7 Gates)

@@ -1,5 +1,5 @@
 [module]
-role = "UI/UX Orchestration v3.0.0: ASD-STE100 pre-code governance, Dual-Spec DESIGN_SYSTEM.md, STRIDE, SOLID, GSAP, Motion Choreography, and procedural Three.js."
+role = "UI/UX Orchestration v3.1.0: ASD-STE100 pre-code governance, Dual-Spec DESIGN_SYSTEM.md, STRIDE, SOLID, GSAP, Motion Choreography, and procedural Three.js."
 not_for = "Pure backend, CLI, or database services without a web interface surface."
 docs_url = "https://github.com/marcelomaymone/ui-ux-orquestrator"
 rules = [

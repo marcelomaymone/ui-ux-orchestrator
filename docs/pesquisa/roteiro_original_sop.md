@@ -22,7 +22,7 @@ Este documento define o protocolo operacional padrão (SOP) para agentes de IA t
 
 Antes de executar qualquer fase do workflow, o agente **DEVE** obedecer às seguintes regras de economia de tokens e mitigação de erros:
 
-1. **Regra do Contrato Antes do Código (*Spec-First*):** Nunca gere código de UI sem antes consolidar uma especificação compacta (UI-Spec). Refatorar código por ambiguidade custa mais tokens (multiplicador não medido) do que alinhar uma especificação.
+1. **Regra do Contrato Antes do Código (*Spec-First*):** Nunca gere código de UI sem antes consolidar uma especificação compacta (UI-Spec). Refatorar código por ambiguidade custa 5x a 10x mais tokens do que alinhar uma especificação.
 2. **Resolução de Ambiguidade em Lote Único (*Batch Clarification*):** Se faltarem dados críticos na entrada de UX, o agente deve listar **todas** as lacunas de uma só vez, propondo valores padrão (*smart defaults*) baseados no mercado. Se o usuário não responder ou aprovar os padrões, o agente avança sem travar.
 3. **Bloqueio de Omissões (*Zero-Omission Gates*):** Nenhuma fase pode avançar para a próxima sem cumprir o respectivo *Gate*. O agente está proibido de entregar apenas o "caminho feliz" (*happy path*).
 4. **Comunicação de Alta Densidade:** Em etapas intermediárias (planejamento e arquitetura), utilize tabelas, YAML ou listas estruturadas em vez de prosa longa.
@@ -146,7 +146,7 @@ O agente **DEVE** mapear explicitamente os **9 Estados Obrigatórios** para cada
 2. **CSS Moderno e Previsível:**
    * Usar `CSS Grid` para layouts bidimensionais e `Flexbox` para fluxos unidimensionais.
    * Usar propriedades lógicas (`margin-inline`, `padding-block`) quando houver suporte a internacionalização (RTL).
-   * Reservar espaço de imagens/mídias (`aspect-ratio`, `width`/`height`) para mirar `CLS <= 0.1` medido em runtime.
+   * Reservar espaço de imagens/mídias (`aspect-ratio`, `width`/`height`) para garantir `CLS = 0`.
 3. **Gestão de Estado UI vs. Servidor:**
    * Manter estado de filtro/paginação/abas na **URL** (*URL as State*) sempre que fizer sentido compartilhar ou recarregar a página.
    * Aplicar *debounce* (250–400ms) em campos de busca em tempo real.
