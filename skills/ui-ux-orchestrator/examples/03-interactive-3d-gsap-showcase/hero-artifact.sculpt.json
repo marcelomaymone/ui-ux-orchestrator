@@ -1,0 +1,147 @@
+{
+  "schema_version": "3.0.0",
+  "name": "HeroArtifact",
+  "aria_label": "Interactive procedural 3D model representing HeroArtifact",
+  "reduced_motion_fallback": "static-resting-pose",
+  "reference_probe": null,
+  "stages": {
+    "blockout": "Core pedestal, inner core, and orbital ring silhouettes.",
+    "structural": "Concentric pivot groups for independent idle rotation.",
+    "form": "Chamfered torus and low-segment polyhedral core.",
+    "material": "PBR standard materials bounded to roughness and metalness [0, 1].",
+    "surface": "Subtle emissive accent constrained to semantic brand color.",
+    "lighting": "Key directional light, cool rim light, and balanced ambient fill.",
+    "interaction": "Slow idle yaw paused when prefers-reduced-motion is active.",
+    "optimization": "Segment caps <= 64, <= 4 lights, deterministic recursive dispose."
+  },
+  "camera": {
+    "fov": 42,
+    "distance": 4.2
+  },
+  "lights": [
+    {
+      "type": "ambient",
+      "color": "#FFFFFF",
+      "intensity": 0.65
+    },
+    {
+      "type": "directional",
+      "color": "#E2E8F0",
+      "intensity": 1.35,
+      "position": [
+        4.0,
+        6.0,
+        5.0
+      ]
+    },
+    {
+      "type": "directional",
+      "color": "#38BDF8",
+      "intensity": 0.75,
+      "position": [
+        -4.0,
+        -2.0,
+        -3.0
+      ]
+    }
+  ],
+  "pivots": [
+    {
+      "id": "corePivot",
+      "position": [
+        0.0,
+        0.2,
+        0.0
+      ],
+      "spin_y_rad_per_sec": 0.35
+    },
+    {
+      "id": "ringPivot",
+      "position": [
+        0.0,
+        0.2,
+        0.0
+      ],
+      "spin_y_rad_per_sec": -0.22
+    }
+  ],
+  "parts": [
+    {
+      "id": "pedestalBase",
+      "primitive": "cylinder",
+      "parent_pivot": "root",
+      "args": [
+        0.95,
+        1.15,
+        0.28,
+        32
+      ],
+      "position": [
+        0.0,
+        -0.78,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": {
+        "color": "#1E293B",
+        "roughness": 0.55,
+        "metalness": 0.4
+      }
+    },
+    {
+      "id": "energyCore",
+      "primitive": "sphere",
+      "parent_pivot": "corePivot",
+      "args": [
+        0.62,
+        32,
+        24
+      ],
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": {
+        "color": "#2563EB",
+        "roughness": 0.25,
+        "metalness": 0.72
+      }
+    },
+    {
+      "id": "outerOrbitRing",
+      "primitive": "torus",
+      "parent_pivot": "ringPivot",
+      "args": [
+        1.05,
+        0.06,
+        16,
+        48
+      ],
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        1.15,
+        0.35,
+        0.0
+      ],
+      "material": {
+        "color": "#38BDF8",
+        "roughness": 0.2,
+        "metalness": 0.85
+      }
+    }
+  ]
+}

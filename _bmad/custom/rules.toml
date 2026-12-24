@@ -1,0 +1,28 @@
+# BEGIN ui-ux-orchestrator v3.1.0 hooks
+[[rules]]
+id = "uiux-post-prd-handoff"
+match = "bmad-agent-pm"
+
+[rules.agent]
+persistent_facts = [
+  "After completing a PRD or epic brief with a web UI surface, recommend running ui-ux-orchestrator to produce validated STE, STRIDE, SOLID, and Dual-Spec DESIGN_SYSTEM.md artifacts before UX and Architecture."
+]
+
+[[rules]]
+id = "uiux-sally-dual-spec"
+match = "bmad-agent-ux-designer"
+
+[rules.agent]
+persistent_facts = [
+  "When docs/DESIGN_SYSTEM.md or docs/ui-ux/UX_PLAN.md exist, read them first as the Dual-Spec visual SSOT validated by ui-ux-orchestrator before authoring extra design tokens."
+]
+
+[[rules]]
+id = "uiux-winston-ui-spec"
+match = "bmad-agent-architect"
+
+[rules.agent]
+persistent_facts = [
+  "When docs/ui-ux/UI_SPEC.md or docs/ui-ux/EXECUTIVE_SUMMARY.md exist, consume their STRIDE boundaries, SOLID contracts, and WebGL/GSAP budgets before defining arch-spine or arch-epic."
+]
+# END ui-ux-orchestrator v3.1.0 hooks

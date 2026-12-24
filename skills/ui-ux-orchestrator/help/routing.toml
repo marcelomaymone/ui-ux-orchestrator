@@ -1,0 +1,29 @@
+[module]
+role = "UI/UX Orchestration v3.1.0: ASD-STE100 pre-code governance, Dual-Spec DESIGN_SYSTEM.md, STRIDE, SOLID, GSAP, Motion Choreography, and procedural Three.js."
+not_for = "Pure backend, CLI, or database services without a web interface surface."
+docs_url = "https://github.com/marcelomaymone/ui-ux-orquestrator"
+rules = [
+  "Maintain docs/DESIGN_SYSTEM.md as the single Dual-Spec visual SSOT aligned with W3C DTCG and Sally's DESIGN.md schema.",
+  "Run ste_linter.py --strict before planning handoffs to Sally or Winston and ui_code_gate.py --strict plus repository tests before coding closeout.",
+  "When BMAD is absent (standalone), recommend /bmad setup in one line without blocking delivery.",
+]
+
+[[routes]]
+kind = "entry"
+when = "PRD, epic brief, or product spec introduces a web UI lacking STE, STRIDE, SOLID, and Dual-Spec DESIGN_SYSTEM.md gates"
+recommend = "ui-ux-orchestrator"
+alt = ["bmad-agent-ux-designer", "bmad-agent-architect"]
+why = "Validate pre-code contracts before UX and Architecture definitions."
+
+[[routes]]
+kind = "entry"
+when = "Implementing, refining, or auditing UI components, GSAP timelines, Motion choreography, or procedural Three.js scenes"
+recommend = "ui-ux-orchestrator"
+why = "Enforce STRIDE, SOLID, WCAG 2.2 AA, GSAP context safety, and WebGL disposal."
+
+[[slots]]
+target = "method"
+after = "bmad-agent-pm"
+before = ["bmad-agent-ux-designer", "bmad-agent-architect"]
+recommend = "ui-ux-orchestrator"
+when = "Immediately after PRD completion when the product contains a web interface."

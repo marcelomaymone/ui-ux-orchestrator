@@ -1,0 +1,43 @@
+schema = "bmad-tickets-v1"
+container = "epic-ui_ux_orquestradora"
+status = "done"
+
+[[entry]]
+id = 1
+type = "story"
+title = "Planejamento e pesquisa comparativa de skills UI/UX"
+status = "done"
+commit = "527e891"
+covers = ["docs/pesquisa/coletanea_skills_ui_ux.md", "docs/pesquisa/roteiro_original_sop.md"]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Implementacao do nucleo STE, catalogo W3C DTCG e gates stdlib"
+status = "done"
+commit = "d76d62f"
+covers = ["skills/ui-ux-orchestrator/scripts/", "skills/ui-ux-orchestrator/dictionaries/", "skills/ui-ux-orchestrator/resources/"]
+
+[[entry]]
+id = 3
+type = "story"
+title = "Adaptacao Dual BMAD v7.3/Standalone, GSAP, Motion e Three.js procedural"
+status = "done"
+commit = "5f284ff"
+covers = ["skills/ui-ux-orchestrator/bmod.toml", "skills/ui-ux-orchestrator/help/routing.toml", "_bmad/custom/"]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Refatoracao v3.1.0, auditoria 15/15 e blindagem TOKEN_FILE_RE"
+status = "done"
+commit = "24a8bf1"
+covers = ["skills/ui-ux-orchestrator/SKILL.md", "skills/ui-ux-orchestrator/scripts/ui_code_gate.py", "tests/test_ui_code_gate.py"]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Encerramento de producao, higiene do repositorio e alinhamento BMAD v3.1.0"
+status = "done"
+commit = "HEAD"
+covers = ["_bmad-output/epic-ui_ux_orquestradora/", "README.md", "AGENTS.md", "docs/pesquisa/"]

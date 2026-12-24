@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mantiqueira Torrefação — Microlote Catuaí Vermelho</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap"
+  >
+  <link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div>
+        <strong>Mantiqueira Torrefação Editorial</strong>
+      </div>
+      <nav aria-label=" Controles de aparência e laudo técnico ">
+        <button id="theme-toggle" class="btn" type="button" aria-pressed="false">
+          Alternar tema claro ou escuro
+        </button>
+        <a
+          class="btn"
+          href="https://sca.coffee/research/protocols-best-practices"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Protocolo oficial SCA
+        </a>
+      </nav>
+    </header>
+
+    <section aria-label="Simulador determinístico dos 9 estados obrigatórios">
+      <div class="state-toolbar">
+        <button class="btn" type="button" data-state-trigger="ideal">1. Ideal</button>
+        <button class="btn" type="button" data-state-trigger="empty">2. Empty</button>
+        <button class="btn" type="button" data-state-trigger="loading">3. Loading</button>
+        <button class="btn" type="button" data-state-trigger="error">4. Error</button>
+        <button class="btn" type="button" data-state-trigger="partial">5. Partial</button>
+        <button class="btn" type="button" data-state-trigger="overflow">6. Overflow</button>
+        <button class="btn" type="button" data-state-trigger="interactive">7. Interactive</button>
+        <button class="btn" type="button" data-state-trigger="permission">8. Permission</button>
+        <button class="btn" type="button" data-state-trigger="success">9. Success</button>
+      </div>
+    </section>
+
+    <main class="pdp-grid">
+      <section class="media-frame" aria-labelledby="pdp-title">
+        <img
+          class="hero-visual"
+          src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='480' viewBox='0 0 640 480'%3E%3Crect width='640' height='480' fill='none'/%3E%3Ccircle cx='320' cy='240' r='118' stroke='currentColor' stroke-width='2' fill='none'/%3E%3C/svg%3E"
+          alt="Embalagem minimalista de 250 gramas do microlote Catuaí Vermelho torra clara"
+          width="640"
+          height="480"
+          fetchpriority="high"
+        >
+        <p id="pdp-sca" class="field-label">Pontuação SCA 89.5</p>
+        <h1 id="pdp-title" class="editorial-title">Catuaí Vermelho — Mantiqueira</h1>
+        <p id="pdp-producer" class="measure">Sítio Córrego Fundo — Cristina, MG (1.340m)</p>
+        <p id="pdp-notes" class="measure">
+          Caramelo queimado, frutas amarelas maduras e acidez cítrica equilibrada.
+        </p>
+      </section>
+
+      <aside id="buy-panel" class="buy-panel" aria-label="Configuração e reserva do microlote">
+        <div id="skeleton-box" hidden>
+          <div class="skeleton-block"></div>
+          <div class="skeleton-block"></div>
+          <div class="skeleton-block"></div>
+        </div>
+
+        <div id="empty-box" hidden>
+          <h2>Safra sazonal esgotada</h2>
+          <p class="measure">Todos os pacotes deste microlote foram torrados e entregues.</p>
+          <button class="btn" type="button" data-state-trigger="ideal">
+            Ver microlote disponível agora
+          </button>
+        </div>
+
+        <div id="product-content">
+          <output id="pdp-price" class="tabular-price">R$ 74,00</output>
+          <p class="measure">Pacote com válvula unidirecional (250g) torrado sob demanda.</p>
+
+          <form id="reserve-form" novalidate>
+            <div class="field-group">
+              <label class="field-label" for="grind-select">Tipo de moagem</label>
+              <select id="grind-select" class="control-input" name="grind">
+                <option value="graos" selected>Café em Grãos (Padrão recomendado)</option>
+                <option value="coado">Filtrado V60 ou Chemex</option>
+                <option value="prensa">Prensa Francesa</option>
+                <option value="espresso">Espresso Doméstico</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="cep-input">CEP para cálculo de entrega</label>
+              <input
+                id="cep-input"
+                class="control-input"
+                name="cep"
+                type="text"
+                inputmode="numeric"
+                autocomplete="postal-code"
+                maxlength="9"
+                value="37476-000"
+                aria-describedby="cep-error"
+                aria-invalid="false"
+              >
+              <span id="cep-error" class="status-error" role="alert" hidden></span>
+            </div>
+
+            <p class="measure">
+              Frete: <output id="shipping-quote" class="tabular-price">—</output>
+              <span id="shipping-eta"></span><br>
+              Total: <output id="order-total" class="tabular-price">—</output>
+            </p>
+
+            <div class="field-group">
+              <label class="club-toggle" for="club-permission">
+                <input id="club-permission" type="checkbox">
+                Assinante ativo do Clube Reserva (simulação de permissão)
+              </label>
+            </div>
+
+            <button id="reserve-btn" class="btn btn-primary" type="submit">
+              Reservar microlote
+            </button>
+          </form>
+        </div>
+
+        <div id="status-banner" class="status-banner" role="status" hidden></div>
+        <button id="retry-btn" class="btn" type="button" hidden>
+          Tentar novamente
+        </button>
+        <div id="polite-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+      </aside>
+    </main>
+
+    <dialog id="receipt-dialog" class="receipt-dialog" aria-labelledby="receipt-heading">
+      <h2 id="receipt-heading">Reserva confirmada</h2>
+      <p class="measure">
+        Seu pedido foi registrado com preço validado no servidor. Código da reserva:
+        <strong id="receipt-code">PENDENTE</strong>
+      </p>
+      <p id="receipt-detail" class="measure"></p>
+      <button id="close-dialog-btn" class="btn" type="button">
+        Fechar comprovante
+      </button>
+    </dialog>
+
+    <footer class="topbar">
+      <small>Torra fresca semanal — Pagamento e frete recalculados no backend.</small>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { mountProductController } from "./product-controller.js";
+    mountProductController(document);
+  </script>
+</body>
+</html>

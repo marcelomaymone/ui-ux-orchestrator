@@ -1,0 +1,12 @@
+[workflow]
+icon = "🎼"
+activation_steps_prepend = []
+activation_steps_append = []
+on_complete = "Renderizar EXECUTIVE_SUMMARY.md enxuto e confirmar gates de encerramento antes do handoff ou entrega final."
+subagent_policy = "ask"
+uiux_output_path = "{output_folder}/{active_initiative}"
+run_folder_pattern = "uiux-{slug}"
+persistent_facts = [
+  "Maintain docs/DESIGN_SYSTEM.md as the single Dual-Spec visual SSOT aligned with W3C DTCG and Sally's DESIGN.md schema.",
+  "Run ste_linter.py --strict before planning handoffs to Sally or Winston and ui_code_gate.py --strict plus repository tests before coding closeout."
+]

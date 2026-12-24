@@ -1,0 +1,119 @@
+# external-skills.toml — consulta sem clone (Fase 3 do plano ui-ux-orchestrator v4)
+# Gerado em 2026-12-30. Conteúdo NÃO vendorizado: buscar 1 arquivo via raw no pin,
+# conferir SHA-256 antes do uso (divergência = erro, não uso silencioso).
+# Atualização de pin é ato explícito com diff de hashes aprovado; nunca automática.
+
+[source]
+repository = "emilkowalski/skills"
+url = "https://github.com/emilkowalski/skills"
+branch = "main"
+pin = "3ee2f065beba5b627beba0217d79d17b9c2a8423"
+license = "MIT"
+collected = "2026-12-30"
+raw_base = "https://raw.githubusercontent.com/emilkowalski/skills/3ee2f065beba5b627beba0217d79d17b9c2a8423/"
+# Fora do mapa: ask-emil (meta) e write-swift (fora de escopo web, conforme plano).
+
+[tasks.design-engineering]
+skill = "emil-design-eng"
+path = "skills/emil-design-eng/SKILL.md"
+bytes = 14242
+sha256 = "b610a2eb62875aecd5197d32b4922c80117b8ea9d4dc0a0291314a67d9ce8ebb"
+description = "Design engineering geral: polish, componentes, animação aplicada"
+
+[tasks.apple-design]
+skill = "apple-design"
+path = "skills/apple-design/SKILL.md"
+bytes = 23453
+sha256 = "1e24c9e028398f5c387f677482b90e876cc8e3e667482e5ea97b48f5bbd90de5"
+description = "Princípios de design da Apple / HIG aplicados a interfaces"
+
+[tasks.animate-expo]
+skill = "animate-expo"
+path = "skills/animate-expo/SKILL.md"
+bytes = 18091
+sha256 = "01f8560334c7d21e6886873ed576006fba10d099ebba31b4cbf3707bc39e57dc"
+description = "Animação em React Native/Expo"
+
+[tasks.choreograph]
+skill = "choreograph"
+path = "skills/choreograph/SKILL.md"
+bytes = 15732
+sha256 = "7090eec6c3fa52c1675a39fc8234d516dc14afac5ae907c2e7b30aa340917d5d"
+description = "Coreografia e sequenciamento de animações"
+
+[tasks.gestures]
+skill = "gestures"
+path = "skills/gestures/SKILL.md"
+bytes = 11933
+sha256 = "d665df23f1b3e3d3452e3ac3fc87054b867b3872cc78c6bc66da58124feef7bb"
+description = "Gestos, drag e interação por toque/ponteiro"
+
+[tasks.improve-animations]
+skill = "improve-animations"
+path = "skills/improve-animations/SKILL.md"
+bytes = 4655
+sha256 = "1c309fd599718e051e81649e497fbea8101bdb0b3cbdd76db8ad637d9005d73c"
+description = "Auditoria e melhoria de animações existentes"
+
+[tasks.break-ui]
+skill = "break-ui"
+path = "skills/break-ui/SKILL.md"
+bytes = 14717
+sha256 = "7281833801f56bd58ce01eac6558e672da9a37d9a0f4bc08e30085a6c518142d"
+description = "Teste adversarial / quebra de UI (edge cases)"
+
+[tasks.fix-layout-shift]
+skill = "fix-layout-shift"
+path = "skills/fix-layout-shift/SKILL.md"
+bytes = 15129
+sha256 = "4267e39d004200e33ab2dca11faa5ee5c467ed1588d29fcc57db812ad1319e79"
+description = "Diagnóstico e correção de layout shift (CLS)"
+
+[tasks.animation-vocabulary]
+skill = "animation-vocabulary"
+path = "skills/animation-vocabulary/SKILL.md"
+bytes = 13847
+sha256 = "51a47fedfe83469809417531ec62e492e3c13761688804d5e7a96d40e0cdc3e9"
+description = "Vocabulário de animação (nomear efeitos)"
+
+[tasks.learn-taste]
+skill = "learn-taste"
+path = "skills/learn-taste/SKILL.md"
+bytes = 9343
+sha256 = "adb601981b0b5da94fddff3138d8d3b65ba704a3c6f4a7058ac7c63aab32f1fd"
+description = "Gosto/design taste: critérios de qualidade visual"
+
+[tasks.pick-ui-library]
+skill = "pick-ui-library"
+path = "skills/pick-ui-library/SKILL.md"
+bytes = 4788
+sha256 = "6a563113a951c2b06a2c67065070abab88e5ddc75ee1b44b75dec525c31308fc"
+description = "Escolha de biblioteca de UI/componentes"
+
+[tasks.prototype]
+skill = "prototype"
+path = "skills/prototype/SKILL.md"
+bytes = 8136
+sha256 = "5f9e58d3eec79fb73af8b276ce7f33560b8583d8bbe7fd29273b67d54b773d14"
+description = "Prototipação rápida de interface/interação"
+
+[tasks.ui-research]
+skill = "ui-research"
+path = "skills/ui-research/SKILL.md"
+bytes = 9034
+sha256 = "1b1694284005af7a90751904d1e2710964b83d8694d67c64b89e5eb13499bb89"
+description = "Pesquisa de UI / referências e padrões"
+
+[tasks.mobile-native]
+skill = "mobile-native"
+path = "skills/mobile-native/SKILL.md"
+bytes = 17704
+sha256 = "eae237a933b6d8e7675603c93f352e61375f00d2eadf53a7c02733a9f8417a7e"
+description = "UI mobile nativa (padrões iOS/Android)"
+
+[tasks.ask-sonner]
+skill = "ask-sonner"
+path = "skills/ask-sonner/SKILL.md"
+bytes = 7383
+sha256 = "3663d2c7c47eb51c324cc95e5e842a26d954b8cf646f373afabb6f87cb3abcfb"
+description = "Sonner (toasts): uso e configuração"

@@ -1,0 +1,20 @@
+{
+  "name": "example-02-dense-saas-financial-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Exemplo executável: workspace financeiro denso (React + Tailwind v4, tokens locais).",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build:css": "tailwindcss -i tokens.css -o dist/tokens.css"
+  },
+  "dependencies": {
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  }
+}

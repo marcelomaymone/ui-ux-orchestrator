@@ -1,0 +1,38 @@
+/*
+ * Tokens locais da vitrine (Tailwind CSS v4).
+ * Build: npm run build:css (tailwindcss -i tokens.css -o dist/tokens.css).
+ * As classes arbitrárias do TSX consomem estas variáveis semânticas.
+ */
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --bg-surface: #ffffff;
+  --bg-elevated: #faf9f6;
+  --text-primary: #1c1917;
+  --text-secondary: #44403c;
+  --action-primary: #7c2d12;
+  --action-primary-fg: #ffffff;
+  --border-focus: #7c2d12;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg-surface: #171412;
+    --bg-elevated: #241f1c;
+    --text-primary: #faf9f6;
+    --text-secondary: #d6d3d1;
+    --action-primary: #fdba74;
+    --action-primary-fg: #0c0a09;
+    --border-focus: #fdba74;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

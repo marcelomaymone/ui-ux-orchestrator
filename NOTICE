@@ -1,0 +1,32 @@
+# NOTICE — provenance and third-party material
+
+## ASD-STE100 material is not redistributed
+
+ASD-STE100 Simplified Technical English is a standard of ASD (Brussels);
+"ASD-STE100" is its registered trademark and the specification text is
+copyright ASD, released for personal use after registration, not licensed
+for redistribution. Earlier versions of this repository contained two
+derived dictionary files (`ste-official-lexicon.json`,
+`ste-project-dictionary.json`). They were removed from HEAD in v4.0.0 and
+purged from history by rewrite. The skill ships only its own UI/UX
+dictionary and an STE-inspired pt-BR profile. For the normative text,
+register with ASD (asd-europe.org).
+
+## BMAD material
+
+`_bmad/scripts/` and `_bmad/method/scripts/` are vendored from the BMAD
+Method project (github.com/bmad-code-org/BMAD-METHOD) for local workflow
+support. Attribution and upstream license terms apply to that material;
+see the upstream repository. This project's own code is MIT (LICENSE).
+
+## Incorporated external skills
+
+Material under `skills/ui-ux-orchestrator/references/vendor/<source>/` is
+incorporated from the upstream repositories named in each `SOURCE.md`,
+under the license preserved beside it, at the recorded commit. Updates
+happen only by reviewed re-merge, never silently.
+
+## Consulted external skills (not cloned)
+
+`emilkowalski/skills` (MIT) is consulted at a pinned commit via
+`scripts/external_ref.py`; no content from it is redistributed here.
