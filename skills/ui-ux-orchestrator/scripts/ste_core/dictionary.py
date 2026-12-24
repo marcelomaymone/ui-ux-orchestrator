@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ste_core.constants import DEFAULT_APPROVED_ADJECTIVES
+from ste_core.constants import DEFAULT_APPROVED_ADJECTIVES, PT_APPROVED_ADJECTIVES
 
 
 class DictionaryLoadError(RuntimeError):
@@ -22,6 +22,8 @@ class DictionaryBundle:
     approved_nouns: frozenset[str]
     approved_adjectives: frozenset[str]
     banned_synonyms: dict[str, dict[str, str]]
+    approved_adjectives_pt: frozenset[str] = field(default_factory=lambda: PT_APPROVED_ADJECTIVES)
+    banned_synonyms_pt: dict[str, str] = field(default_factory=dict)
 
 
 def resolve_dictionary_path(explicit_path: str | None) -> Path:
@@ -164,16 +166,70 @@ def _ingest_unapproved_map(
             }
 
 
+def _ingest_ui_ux_dictionary(
+    ui_ux_lex_path: Path,
+    approved_terms: set[str],
+    approved_nouns: set[str],
+    approved_adjectives: set[str],
+    raw_banned: dict[str, dict[str, str]],
+    approved_adjectives_pt: set[str],
+    banned_synonyms_pt: dict[str, str],
+) -> None:
+    """Carrega léxico modular bilíngue de UI/UX, STRIDE e SOLID."""
+    _ingest_project_dictionary(
+        ui_ux_lex_path, approved_terms, approved_nouns, approved_adjectives, raw_banned
+    )
+    data = _read_json_object(
+        ui_ux_lex_path,
+        "UI/UX dictionary",
+        f"Invalid UI/UX dictionary schema at {ui_ux_lex_path}: expected JSON object.",
+    )
+    adj_pt = data.get("approved_adjectives_pt", [])
+    if not isinstance(adj_pt, list):
+        raise DictionaryLoadError(
+            f"Invalid 'approved_adjectives_pt' at {ui_ux_lex_path}: expected list."
+        )
+    for item in adj_pt:
+        clean = str(item).strip().lower()
+        if clean:
+            approved_adjectives_pt.add(clean)
+
+    banned_pt = data.get("banned_synonyms_pt", {})
+    if not isinstance(banned_pt, dict):
+        raise DictionaryLoadError(
+            f"Invalid 'banned_synonyms_pt' at {ui_ux_lex_path}: expected JSON object."
+        )
+    for bad_term, replacement in banned_pt.items():
+        b_clean = str(bad_term).strip().lower()
+        r_clean = str(replacement).strip()
+        if b_clean and r_clean:
+            banned_synonyms_pt[b_clean] = r_clean
+
+
 def load_dictionary_bundle(dict_path: Path) -> DictionaryBundle:
-    """Carrega dicionário do projeto e léxico oficial em modo fail-closed com precedência de termos aprovados."""
+    """Carrega dicionário do projeto, extensão UI/UX e léxico oficial em modo fail-closed."""
     approved_terms: set[str] = set()
     approved_nouns: set[str] = set()
     approved_adjectives: set[str] = set(DEFAULT_APPROVED_ADJECTIVES)
+    approved_adjectives_pt: set[str] = set(PT_APPROVED_ADJECTIVES)
     raw_banned: dict[str, dict[str, str]] = {}
+    banned_synonyms_pt: dict[str, str] = {}
 
     if dict_path.is_file():
         _ingest_project_dictionary(
             dict_path, approved_terms, approved_nouns, approved_adjectives, raw_banned
+        )
+
+    ui_ux_lex_path = dict_path.parent / "ste-ui-ux-dictionary.json"
+    if ui_ux_lex_path.is_file() and ui_ux_lex_path.resolve() != dict_path.resolve():
+        _ingest_ui_ux_dictionary(
+            ui_ux_lex_path,
+            approved_terms,
+            approved_nouns,
+            approved_adjectives,
+            raw_banned,
+            approved_adjectives_pt,
+            banned_synonyms_pt,
         )
 
     official_lex_path = dict_path.parent / "ste-official-lexicon.json"
@@ -190,4 +246,6 @@ def load_dictionary_bundle(dict_path: Path) -> DictionaryBundle:
         approved_nouns=frozenset(approved_nouns),
         approved_adjectives=frozenset(approved_adjectives),
         banned_synonyms=banned_synonyms,
+        approved_adjectives_pt=frozenset(approved_adjectives_pt),
+        banned_synonyms_pt=banned_synonyms_pt,
     )

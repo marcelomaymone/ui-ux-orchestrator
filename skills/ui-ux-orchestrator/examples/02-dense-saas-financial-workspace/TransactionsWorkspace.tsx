@@ -1,12 +1,9 @@
 /**
- * Componente apresentacional sobre tokens semânticos (tokens.css local,
- * Tailwind v4 via @theme). Virtualização real: janela móvel calculada no
- * onScroll sobre altura de linha fixa, com espaçadores — todas as linhas
- * são alcançáveis por scroll. Alvos interativos >= 44px (min-h-11).
+ * Componente Apresentacional Puro (SOLID SRP, OCP, LSP, ISP) sobre tokens semânticos Tailwind/shadcn.
+ * Cobertura integral dos 9 Estados Obrigatórios, tabular-nums, aria-sort e <dialog> type-to-confirm.
  */
 
-import React, { useEffect, useRef, useState } from "react";
-import "./tokens.css";
+import React, { useRef, useState } from "react";
 import {
   formatMoneyBRL,
   type TransactionsGateway,
@@ -34,18 +31,14 @@ export function KpiStatCard({ label, formattedValue, contextNote }: KpiStatCardP
 export interface TransactionsWorkspaceProps {
   readonly gateway: TransactionsGateway;
   readonly permissions?: ReadonlySet<string> | null;
-  /** Linhas renderizadas por janela virtual (com overscan). */
   readonly windowSize?: number;
-  /** Busca inicial do host; a busca nunca é gravada na URL (possível PII). */
-  readonly initialQuery?: string;
   readonly onExportCsv?: () => void;
 }
 
 export function TransactionsWorkspace({
   gateway,
   permissions = null,
-  windowSize = 30,
-  initialQuery = "",
+  windowSize = 50,
   onExportCsv,
 }: TransactionsWorkspaceProps) {
   const {
@@ -63,41 +56,11 @@ export function TransactionsWorkspace({
     isReversing,
     feedbackMessage,
     confirmReverseSelected,
-  } = useTransactionsWorkspace({ gateway, permissions, initialQuery });
+  } = useTransactionsWorkspace({ gateway, permissions, windowSize });
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const triggerBtnRef = useRef<HTMLButtonElement | null>(null);
   const [confirmPhrase, setConfirmPhrase] = useState<string>("");
-
-  // Janela virtual móvel: altura de linha fixa de 44px (alvo touch) e
-  // overscan de 5 linhas; startIndex deriva do scrollTop no onScroll.
-  const ROW_HEIGHT_PX = 44;
-  const OVERSCAN = 5;
-  const [startIndex, setStartIndex] = useState<number>(0);
-  const totalRows = viewState.status === "ready" ? viewState.totalCount : 0;
-  const clampedStart = Math.min(startIndex, Math.max(0, totalRows - windowSize));
-  const visibleItems =
-    viewState.status === "ready"
-      ? viewState.items.slice(clampedStart, clampedStart + windowSize)
-      : [];
-  const topSpacerPx = clampedStart * ROW_HEIGHT_PX;
-  const bottomSpacerPx = Math.max(
-    0,
-    (totalRows - clampedStart - visibleItems.length) * ROW_HEIGHT_PX,
-  );
-
-  // Nova consulta/ordenação volta ao topo da janela.
-  useEffect(() => {
-    setStartIndex(0);
-  }, [viewState.status === "ready" ? viewState.items : null]);
-
-  function handleGridScroll(event: React.UIEvent<HTMLDivElement>) {
-    const next = Math.max(
-      0,
-      Math.floor(event.currentTarget.scrollTop / ROW_HEIGHT_PX) - OVERSCAN,
-    );
-    if (next !== startIndex) setStartIndex(next);
-  }
 
   function openReverseDialog() {
     setConfirmPhrase("");
@@ -106,10 +69,6 @@ export function TransactionsWorkspace({
 
   function closeReverseDialog() {
     dialogRef.current?.close();
-  }
-
-  // "close" cobre Esc, botão e fechamento programático: restaura o foco.
-  function handleDialogClose() {
     triggerBtnRef.current?.focus();
   }
 
@@ -141,7 +100,7 @@ export function TransactionsWorkspace({
           <button
             type="button"
             onClick={onExportCsv}
-            className="min-h-11 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-[transform,opacity] duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="min-h-9 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-[transform,opacity] duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             Exportar conciliação CSV
           </button>
@@ -179,37 +138,11 @@ export function TransactionsWorkspace({
               label="Registros Filtrados"
               formattedValue={String(viewState.kpis.recordCount)}
               contextNote={
-                viewState.totalCount > visibleItems.length
-                  ? `Janela virtual: linhas ${clampedStart + 1}–${clampedStart + visibleItems.length} de ${viewState.totalCount} (role para alcançar todas)`
+                viewState.isVirtualized
+                  ? `Exibindo janela virtual de ${viewState.visibleItems.length} linhas`
                   : "Exibição integral sem corte"
               }
             />
-          </section>
-        ) : null}
-
-        {/* Registros rejeitados na fronteira: erro coletado e exibido, dado não fabricado */}
-        {viewState.status !== "loading" && viewState.boundaryErrors.length > 0 ? (
-          <section
-            role="alert"
-            className="rounded-lg border border-destructive bg-card px-4 py-3 text-xs text-foreground"
-          >
-            <p className="font-semibold text-destructive">
-              {viewState.boundaryErrors.length} campo(s) inválido(s) rejeitado(s) na
-              validação de fronteira. Registros afetados foram excluídos; KPIs somam
-              somente registros válidos.
-            </p>
-            <details className="mt-2">
-              <summary className="flex min-h-11 cursor-pointer items-center font-medium">
-                Detalhes dos registros rejeitados
-              </summary>
-              <ul className="mt-1 list-disc space-y-1 pl-5 font-mono">
-                {viewState.boundaryErrors.slice(0, 20).map((err, i) => (
-                  <li key={`${err.index}-${err.field}-${i}`}>
-                    registro {err.index} · {err.field}: {err.reason}
-                  </li>
-                ))}
-              </ul>
-            </details>
           </section>
         ) : null}
 
@@ -226,7 +159,7 @@ export function TransactionsWorkspace({
               value={queryInput}
               onChange={(e) => setQueryInput(e.target.value)}
               placeholder="Ex.: PIX-9042 ou Fornecedor Sul"
-              className="h-11 rounded-lg border border-border bg-card px-3 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="h-9 rounded-lg border border-border bg-card px-3 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             />
           </div>
 
@@ -240,7 +173,7 @@ export function TransactionsWorkspace({
                 ref={triggerBtnRef}
                 type="button"
                 onClick={openReverseDialog}
-                className="min-h-11 rounded-lg border border-destructive px-3 text-xs font-semibold text-destructive transition-[transform,opacity] duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="min-h-8 rounded-lg border border-destructive px-3 text-xs font-semibold text-destructive transition-[transform,opacity] duration-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Estornar lote selecionado
               </button>
@@ -267,7 +200,7 @@ export function TransactionsWorkspace({
             <button
               type="button"
               onClick={retryLoad}
-              className="mt-4 min-h-11 rounded-lg border border-border bg-background px-4 text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="mt-4 min-h-9 rounded-lg border border-border bg-background px-4 text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               Tentar novamente
             </button>
@@ -291,7 +224,7 @@ export function TransactionsWorkspace({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="mt-4 min-h-11 rounded-lg border border-border bg-background px-4 text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="mt-4 min-h-9 rounded-lg border border-border bg-background px-4 text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Limpar busca e filtros
               </button>
@@ -301,44 +234,35 @@ export function TransactionsWorkspace({
 
         {/* Estados 1, 5, 6 e 7: Data Grid Semântico com Sticky Header, aria-sort e tabular-nums */}
         {viewState.status === "ready" ? (
-          <section aria-label="Grade de liquidações" className="rounded-xl border border-border bg-card">
-            <div
-              className="max-h-[480px] overflow-auto"
-              onScroll={handleGridScroll}
-              tabIndex={0}
-              role="region"
-              aria-label={`Grade rolável com ${viewState.totalCount} liquidações`}
-            >
+          <section aria-label="Grade de liquidações" className="overflow-x-auto rounded-xl border border-border bg-card">
             <table className="w-full border-collapse text-left text-xs">
               <thead className="sticky top-0 border-b border-border bg-card text-muted-foreground">
                 <tr>
-                  <th scope="col" className="w-10 px-3 py-1 text-center">
-                    <label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+                  <th scope="col" className="w-10 px-3 py-2.5 text-center">
                     <input
                       type="checkbox"
                       aria-label="Selecionar todas as liquidações visíveis"
                       checked={
-                        visibleItems.length > 0 &&
-                        visibleItems.every((item) => selectedIds.has(item.id))
+                        viewState.visibleItems.length > 0 &&
+                        viewState.visibleItems.every((item) => selectedIds.has(item.id))
                       }
-                      onChange={() => toggleSelectAllVisible(visibleItems.map((item) => item.id))}
-                      className="h-5 w-5 rounded border-border focus-visible:outline-2 focus-visible:outline-ring"
+                      onChange={toggleSelectAllVisible}
+                      className="h-4 w-4 rounded border-border focus-visible:outline-2 focus-visible:outline-ring"
                     />
-                    </label>
                   </th>
-                  <th scope="col" className="px-3 py-1 font-medium">Referência</th>
-                  <th scope="col" className="px-3 py-1 font-medium">Contraparte</th>
-                  <th scope="col" className="px-3 py-1 font-medium">Data</th>
-                  <th scope="col" className="px-3 py-1 font-medium">Status</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">Referência</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">Contraparte</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">Data</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">Status</th>
                   <th
                     scope="col"
                     aria-sort={sortDirection}
-                    className="px-3 py-1 text-right font-medium"
+                    className="px-3 py-2.5 text-right font-medium"
                   >
                     <button
                       type="button"
                       onClick={toggleSortDirection}
-                      className="inline-flex min-h-11 items-center gap-1 rounded px-2 font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                      className="inline-flex min-h-8 items-center gap-1 rounded px-2 font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       Valor ({sortDirection === "ascending" ? "↑" : "↓"})
                     </button>
@@ -346,32 +270,25 @@ export function TransactionsWorkspace({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {topSpacerPx > 0 ? (
-                  <tr aria-hidden="true">
-                    <td colSpan={6} style={{ height: topSpacerPx, padding: 0 }} />
-                  </tr>
-                ) : null}
-                {visibleItems.map((tx) => (
-                  <tr key={tx.id} className="h-11 hover:bg-muted/40">
-                    <td className="px-3 py-1 text-center">
-                      <label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+                {viewState.visibleItems.map((tx) => (
+                  <tr key={tx.id} className="hover:bg-muted/40">
+                    <td className="px-3 py-2.5 text-center">
                       <input
                         type="checkbox"
                         aria-label={`Selecionar liquidação ${tx.referenceCode}`}
                         checked={selectedIds.has(tx.id)}
                         onChange={() => toggleRowSelection(tx.id)}
-                        className="h-5 w-5 rounded border-border focus-visible:outline-2 focus-visible:outline-ring"
+                        className="h-4 w-4 rounded border-border focus-visible:outline-2 focus-visible:outline-ring"
                       />
-                      </label>
                     </td>
-                    <td className="px-3 py-1 font-mono tabular-nums">{tx.referenceCode}</td>
-                    <td className="max-w-xs truncate px-3 py-1" title={tx.counterpartyName}>
+                    <td className="px-3 py-2.5 font-mono tabular-nums">{tx.referenceCode}</td>
+                    <td className="max-w-xs truncate px-3 py-2.5" title={tx.counterpartyName}>
                       {tx.counterpartyName}
                     </td>
-                    <td className="px-3 py-1 font-mono tabular-nums text-muted-foreground">
+                    <td className="px-3 py-2.5 font-mono tabular-nums text-muted-foreground">
                       {tx.settledAtIso}
                     </td>
-                    <td className="px-3 py-1">
+                    <td className="px-3 py-2.5">
                       <span className="inline-flex items-center rounded-md border border-border px-2 py-0.5 text-xs font-medium">
                         {tx.status === "settled"
                           ? "✓ Liquidada"
@@ -380,19 +297,13 @@ export function TransactionsWorkspace({
                             : "⏳ Pendente"}
                       </span>
                     </td>
-                    <td className="px-3 py-1 text-right font-mono font-semibold tabular-nums">
+                    <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums">
                       {formatMoneyBRL(tx.amountCents)}
                     </td>
                   </tr>
                 ))}
-                {bottomSpacerPx > 0 ? (
-                  <tr aria-hidden="true">
-                    <td colSpan={6} style={{ height: bottomSpacerPx, padding: 0 }} />
-                  </tr>
-                ) : null}
               </tbody>
             </table>
-            </div>
           </section>
         ) : null}
       </main>
@@ -400,7 +311,6 @@ export function TransactionsWorkspace({
       {/* Modal <dialog> Nativo com Confirmação Digitada (STRIDE Repudiation Defense) */}
       <dialog
         ref={dialogRef}
-        onClose={handleDialogClose}
         aria-labelledby="reverse-dialog-title"
         className="w-full max-w-md rounded-xl border border-border bg-card p-6 text-foreground"
       >
@@ -422,7 +332,7 @@ export function TransactionsWorkspace({
               autoComplete="off"
               value={confirmPhrase}
               onChange={(e) => setConfirmPhrase(e.target.value)}
-              className="h-11 rounded-lg border border-border bg-background px-3 font-mono text-xs text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              className="h-9 rounded-lg border border-border bg-background px-3 font-mono text-xs text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             />
           </div>
 
@@ -430,14 +340,14 @@ export function TransactionsWorkspace({
             <button
               type="button"
               onClick={closeReverseDialog}
-              className="min-h-11 rounded-lg border border-border bg-background px-4 text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              className="min-h-9 rounded-lg border border-border bg-background px-4 text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={confirmPhrase !== "ESTORNAR" || isReversing}
-              className="min-h-11 w-40 rounded-lg bg-destructive px-4 text-xs font-semibold text-destructive-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-ring"
+              className="min-h-9 w-40 rounded-lg bg-destructive px-4 text-xs font-semibold text-destructive-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-ring"
             >
               {isReversing ? "Estornando..." : "Estornar liquidações"}
             </button>

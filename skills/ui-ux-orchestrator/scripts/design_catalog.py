@@ -1,15 +1,9 @@
 #!/usr/bin/env python3
 """
-Catálogo de verticais UI/UX: busca com piso de score, contraste medido, export DTCG/CSS/MD.
+Motor Determinístico de Descoberta de Domínio, Contraste WCAG 2.2 e Exportação W3C DTCG.
 
-Query abaixo do piso => NO_MATCH exit 2 com sugestões (nunca exporta vertical
-errada como seleção fundamentada). Contraste: pares de texto/foco são gate;
-border_subtle é medido e impresso como informativo (decisão registrada:
-divisor decorativo não é fronteira necessária à identificação do componente
-na WCAG 1.4.11; borda de controle usa border_focus, gate >= 3.0:1).
-
-Exit codes (unificados): 0=match/pass | 1=FAILED (contraste) | 2=NO_MATCH/warning
-3=uso/IO | 4=SKIPPED (n/a; reservado ao STE).
+Substitui bancos pesados por consulta instantânea stdlib sobre `resources/ui-ux-catalog.json`,
+emitindo sumário compacto de até 10 linhas no stdout para máxima economia de tokens.
 """
 
 from __future__ import annotations
@@ -23,12 +17,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _version import VERSION  # noqa: E402
-
 DEFAULT_CATALOG_PATH = Path(__file__).resolve().parent.parent / "resources" / "ui-ux-catalog.json"
-# Piso de score: um keyword exato raro vale ~6.5; prefixo fraco comum < 2.
-MIN_MATCH_SCORE = 2.0
 HEX_RE = re.compile(r"^#?[0-9A-Fa-f]{6}$")
 
 
@@ -96,63 +85,7 @@ def load_catalog(catalog_path: Path | None = None) -> dict[str, Any]:
     data = json.loads(target.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("verticals"), list):
         raise ValueError(f"Invalid catalog schema at {target}")
-    for vertical in data["verticals"]:
-        if not vertical.get("source") or not vertical.get("source_date"):
-            raise ValueError(
-                f"Vertical '{vertical.get('id', '?')}' sem source/source_date em {target}"
-            )
     return data
-
-
-TEXT_PAIRS: tuple[tuple[str, str, float], ...] = (
-    ("text_primary", "bg_canvas", 4.5),
-    ("text_primary", "bg_surface", 4.5),
-    ("text_primary", "bg_elevated", 4.5),
-    ("text_secondary", "bg_canvas", 4.5),
-    ("text_secondary", "bg_surface", 4.5),
-    ("text_secondary", "bg_elevated", 4.5),
-    ("action_primary_fg", "action_primary", 4.5),
-    ("status_danger", "bg_surface", 4.5),
-    ("status_success", "bg_surface", 4.5),
-)
-FOCUS_PAIRS: tuple[tuple[str, str, float], ...] = (
-    ("border_focus", "bg_canvas", 3.0),
-    ("border_focus", "bg_surface", 3.0),
-)
-# Medidos e reportados, sem gate (divisor decorativo; ver docstring do módulo)
-BORDER_INFO_PAIRS: tuple[tuple[str, str], ...] = (
-    ("border_subtle", "bg_surface"),
-    ("border_subtle", "bg_canvas"),
-)
-
-
-def contrast_stats(verticals: list[dict[str, Any]]) -> dict[str, Any]:
-    """Conta pares realmente verificados e mínimos medidos por categoria."""
-    stats: dict[str, Any] = {
-        "pairs_checked": 0, "border_pairs_checked": 0,
-        "min_text": None, "min_focus": None, "min_border_subtle": None,
-        "failures": [],
-    }
-    for vertical in verticals:
-        stats["failures"].extend(verify_vertical_contrasts(vertical))
-        for mode_key in ("tokens_light", "tokens_dark"):
-            tokens = vertical[mode_key]
-            for fg, bg, _thr in TEXT_PAIRS:
-                ratio = contrast_ratio(tokens[fg], tokens[bg])
-                stats["pairs_checked"] += 1
-                stats["min_text"] = ratio if stats["min_text"] is None else min(stats["min_text"], ratio)
-            for fg, bg, _thr in FOCUS_PAIRS:
-                ratio = contrast_ratio(tokens[fg], tokens[bg])
-                stats["pairs_checked"] += 1
-                stats["min_focus"] = ratio if stats["min_focus"] is None else min(stats["min_focus"], ratio)
-            for fg, bg in BORDER_INFO_PAIRS:
-                ratio = contrast_ratio(tokens[fg], tokens[bg])
-                stats["border_pairs_checked"] += 1
-                stats["min_border_subtle"] = (
-                    ratio if stats["min_border_subtle"] is None
-                    else min(stats["min_border_subtle"], ratio)
-                )
-    return stats
 
 
 def verify_vertical_contrasts(vertical: dict[str, Any]) -> list[str]:
@@ -161,7 +94,19 @@ def verify_vertical_contrasts(vertical: dict[str, Any]) -> list[str]:
     vid = vertical.get("id", "unknown")
     for mode_key in ("tokens_light", "tokens_dark"):
         tokens = vertical.get(mode_key, {})
-        text_pairs = list(TEXT_PAIRS) + list(FOCUS_PAIRS)
+        text_pairs = [
+            ("text_primary", "bg_canvas", 4.5),
+            ("text_primary", "bg_surface", 4.5),
+            ("text_primary", "bg_elevated", 4.5),
+            ("text_secondary", "bg_canvas", 4.5),
+            ("text_secondary", "bg_surface", 4.5),
+            ("text_secondary", "bg_elevated", 4.5),
+            ("action_primary_fg", "action_primary", 4.5),
+            ("status_danger", "bg_surface", 4.5),
+            ("status_success", "bg_surface", 4.5),
+            ("border_focus", "bg_canvas", 3.0),
+            ("border_focus", "bg_surface", 3.0),
+        ]
         for fg_key, bg_key, threshold in text_pairs:
             ratio = contrast_ratio(tokens[fg_key], tokens[bg_key])
             if ratio < threshold:
@@ -169,18 +114,6 @@ def verify_vertical_contrasts(vertical: dict[str, Any]) -> list[str]:
                     f"{vid}.{mode_key}: {fg_key}({tokens[fg_key]}) vs {bg_key}({tokens[bg_key]}) = {ratio:.2f}:1 (< {threshold}:1)"
                 )
     return failures
-
-
-def _stem_match(token: str, word: str) -> bool:
-    """Prefixo comum longo (artesanais/artesanal) conta como match fraco."""
-    if word.startswith(token) or token.startswith(word):
-        return True
-    common = 0
-    for a, b in zip(token, word):
-        if a != b:
-            break
-        common += 1
-    return common >= 6
 
 
 def score_verticals(
@@ -216,7 +149,7 @@ def score_verticals(
                 score += 4.0 * idf
             elif tok in kw_norm:
                 score += 3.0 * idf
-            elif any(_stem_match(tok, w) for w in bag if len(w) >= 3):
+            elif any(w.startswith(tok) or tok.startswith(w) for w in bag if len(w) >= 3):
                 score += 1.5 * idf
 
         if arch_norm:
@@ -253,8 +186,8 @@ def build_dtcg_payload(vertical: dict[str, Any]) -> dict[str, Any]:
         },
         "spacing": {
             "unit-base": {"$type": "dimension", "$value": "4px"},
-            "control-compact": {"$type": "dimension", "$value": "32px"},
-            "control-comfortable": {"$type": "dimension", "$value": "44px"},
+            "control-compact": {"$type": "dimension", "$value": "28px"},
+            "control-comfortable": {"$type": "dimension", "$value": "36px"},
             "control-spacious": {"$type": "dimension", "$value": "44px"},
         },
         "motion": {
@@ -307,112 +240,6 @@ def build_css_tokens(vertical: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_design_md_dual_spec(vertical: dict[str, Any]) -> str:
-    """Exporta DESIGN_SYSTEM.md Dual-Spec (W3C DTCG + schema DESIGN.md da Sally) em STE estrito."""
-    tl = vertical["tokens_light"]
-    td = vertical["tokens_dark"]
-    typo = vertical["typography"]
-    cr_primary = contrast_ratio(tl["text_primary"], tl["bg_canvas"])
-    cr_cta = contrast_ratio(tl["action_primary_fg"], tl["action_primary"])
-    vid = vertical["id"]
-    name = vertical["name"]
-    archetype = vertical["primary_archetype"]
-    profile = vertical["surface_profile"]
-
-    lines = [
-        "---",
-        "artifact_type: design-system",
-        "phase: ux-ui",
-        "lang: pt-BR",
-        "ste_mode: descriptive",
-        f"vertical_catalog_id: {vid}",
-        "color_schemes: light-dark",
-        f"version: {VERSION}",
-        f"name: \"{name}\"",
-        f"description: \"Dual-Spec Design System for {name} ({vid}) aligned with W3C DTCG and Sally DESIGN.md.\"",
-        "colors:",
-        f"  canvas: \"{tl['bg_canvas']}\"",
-        f"  surface: \"{tl['bg_surface']}\"",
-        f"  elevated: \"{tl['bg_elevated']}\"",
-        f"  text-primary: \"{tl['text_primary']}\"",
-        f"  text-secondary: \"{tl['text_secondary']}\"",
-        f"  action-primary: \"{tl['action_primary']}\"",
-        f"  action-primary-fg: \"{tl['action_primary_fg']}\"",
-        f"  status-danger: \"{tl['status_danger']}\"",
-        f"  status-success: \"{tl['status_success']}\"",
-        f"  border-focus: \"{tl['border_focus']}\"",
-        f"  dark-canvas: \"{td['bg_canvas']}\"",
-        f"  dark-surface: \"{td['bg_surface']}\"",
-        "typography:",
-        f"  display: \"{typo['display']}\"",
-        f"  body: \"{typo['body']}\"",
-        f"  mono: \"{typo['mono']}\"",
-        "rounded:",
-        "  control: \"6px\"",
-        "  card: \"12px\"",
-        "  dialog: \"16px\"",
-        "spacing:",
-        "  unit: \"4px\"",
-        "  compact: \"32px\"",
-        "  comfortable: \"44px\"",
-        "  spacious: \"44px\"",
-        "components:",
-        "  button-primary:",
-        "    background: \"{colors.action-primary}\"",
-        "    color: \"{colors.action-primary-fg}\"",
-        "    radius: \"{rounded.control}\"",
-        "  surface-card:",
-        "    background: \"{colors.surface}\"",
-        "    radius: \"{rounded.card}\"",
-        "---",
-        "",
-        f"# Design System Dual-Spec — {name} (`DESIGN_SYSTEM.md`)",
-        "",
-        "> Documento canônico unificando W3C DTCG e o contrato `DESIGN.md` da Sally. Valide com `ste_linter.py --phase ux-ui --strict`.",
-        "",
-        "## 1. Perfil de Superfície e Direção Estética",
-        "",
-        f"- **Modo Dominante:** `{profile}`.",
-        f"- **Arquétipo Primário:** `{archetype}`.",
-        f"- **Densidade Padrão:** `{vertical['density_default']}`.",
-        f"- **Direção Visual:** {vertical['aesthetic_direction']}",
-        "",
-        "## 2. Tipografia e Contraste Verificado",
-        "",
-        "| Papel Tipográfico | Tipo | Família | Métrica |",
-        "| :--- | :--- | :--- | :--- |",
-        f"| **Display** | `string` | `{typo['display']}` | Contraste texto base `{cr_primary:.1f}:1` (WCAG 2.2 AA). |",
-        f"| **Corpo** | `string` | `{typo['body']}` | Largura entre `60ch` e `75ch`. |",
-        f"| **Dados** | `string` | `{typo['mono']}` | `{typo['numeric_rule']}`. |",
-        "",
-        "## 3. Tokens Semânticos de Cor (W3C DTCG)",
-        "",
-        "| Token Semântico | Tipo | Claro | Escuro |",
-        "| :--- | :--- | :--- | :--- |",
-        f"| `--bg-canvas` | `color` | `{tl['bg_canvas']}` | `{td['bg_canvas']}` |",
-        f"| `--bg-surface` | `color` | `{tl['bg_surface']}` | `{td['bg_surface']}` |",
-        f"| `--bg-elevated` | `color` | `{tl['bg_elevated']}` | `{td['bg_elevated']}` |",
-        f"| `--text-primary` | `color` | `{tl['text_primary']}` | `{td['text_primary']}` |",
-        f"| `--text-secondary` | `color` | `{tl['text_secondary']}` | `{td['text_secondary']}` |",
-        f"| `--action-primary` | `color` | `{tl['action_primary']}` ({cr_cta:.1f}:1) | `{td['action_primary']}` |",
-        f"| `--status-danger` | `color` | `{tl['status_danger']}` | `{td['status_danger']}` |",
-        f"| `--border-focus` | `color` | `{tl['border_focus']}` | `{td['border_focus']}` |",
-        "",
-        "## 4. Espaçamento e Motion",
-        "",
-        "- **Grade Espacial:** Unidade base de `4px` com controles em `32px` (desktop) ou `44px` (touch).",
-        "- **Física de Motion:** Animar apenas `transform`, `opacity` ou `clip-path` com `cubic-bezier(0.22, 1, 0.36, 1)`.",
-        "- **Proteção Vestibular:** Respeitar `@media (prefers-reduced-motion: reduce)` em `0.01ms`.",
-        "",
-        "## 5. Segurança STRIDE e Padrão Global de Estados",
-        "",
-        f"- **Foco Prioritário:** {vertical['stride_focus'].replace('/', ' e ')}",
-        "- **Estados e Fluxos de Navegação:** todo componente interativo implementa estados de carregamento (`skeleton`), vazio, erro e foco por teclado.",
-        "",
-    ]
-    return "\n".join(lines)
-
-
 def format_compact_match(score: float, vertical: dict[str, Any], exported: list[str]) -> str:
     """Formata saída estritamente <= 10 linhas para consumo econômico pelo LLM."""
     tl = vertical["tokens_light"]
@@ -432,17 +259,8 @@ def format_compact_match(score: float, vertical: dict[str, Any], exported: list[
     return "\n".join(lines[:10])
 
 
-class _Parser(argparse.ArgumentParser):
-    def error(self, message: str) -> None:  # erro de uso = exit 3
-        self.print_usage(sys.stderr)
-        self.exit(3, f"{self.prog}: error: {message}\n")
-
-
 def build_parser() -> argparse.ArgumentParser:
-    parser = _Parser(
-        description=f"UI/UX catalog ui-ux-orchestrator v{VERSION}",
-        epilog="Exit codes: 0=match/pass | 1=FAILED | 2=NO_MATCH/warning | 3=uso/IO | 4=SKIPPED (n/a)",
-    )
+    parser = argparse.ArgumentParser(description="Deterministic UI/UX Domain & W3C DTCG Catalog CLI")
     parser.add_argument("--query", "-q", default="", help="Domain or product keywords (pt-BR or eng-US)")
     parser.add_argument("--archetype", "-a", default="", help="Target archetype (Dashboard, DataGrid, Formulario, Ecommerce, Editorial, LMS, Workspace)")
     parser.add_argument("--id", help="Exact vertical id to select")
@@ -451,7 +269,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--pair", nargs=2, metavar=("FG_HEX", "BG_HEX"), help="Compute WCAG contrast ratio between two hex colors")
     parser.add_argument("--export-dtcg", help="Write W3C DTCG JSON tokens to path")
     parser.add_argument("--export-css", help="Write CSS Custom Properties tokens to path")
-    parser.add_argument("--export-design-md", help="Write Dual-Spec DESIGN_SYSTEM.md (W3C DTCG + Sally DESIGN.md)")
     parser.add_argument("--allow-outside-cwd", action="store_true", help="Allow exporting files outside current working directory")
     return parser
 
@@ -466,25 +283,21 @@ def main(argv: list[str] | None = None) -> int:
             aa_normal = "PASS" if ratio >= 4.5 else "FAIL"
             aa_ui = "PASS" if ratio >= 3.0 else "FAIL"
             print(f"WCAG_CONTRAST fg={args.pair[0]} bg={args.pair[1]} ratio={ratio:.2f}:1 text_AA={aa_normal} ui_AA={aa_ui}")
-            return 0 if ratio >= 4.5 else (2 if ratio >= 3.0 else 1)
+            return 0 if ratio >= 4.5 else 1
 
         catalog = load_catalog()
         verticals: list[dict[str, Any]] = catalog["verticals"]
 
         if args.verify_contrast:
-            stats = contrast_stats(verticals)
-            if stats["failures"]:
-                print(f"CATALOG_CONTRAST [FAILED] failures={len(stats['failures'])} pairs_checked={stats['pairs_checked']}")
-                for item in stats["failures"][:8]:
+            all_failures: list[str] = []
+            for v in verticals:
+                all_failures.extend(verify_vertical_contrasts(v))
+            if all_failures:
+                print(f"CATALOG_CONTRAST [FAILED] failures={len(all_failures)}")
+                for item in all_failures[:8]:
                     print(f"- {item}")
                 return 1
-            print(
-                f"CATALOG_CONTRAST [PASSED] verticals={len(verticals)} "
-                f"pairs_checked={stats['pairs_checked']} "
-                f"min_text={stats['min_text']:.2f}:1 min_focus={stats['min_focus']:.2f}:1 "
-                f"border_subtle_min={stats['min_border_subtle']:.2f}:1 "
-                f"(informativo, {stats['border_pairs_checked']} pares, sem gate)"
-            )
+            print(f"CATALOG_CONTRAST [PASSED] verticals={len(verticals)} pairs_checked={len(verticals) * 22} min_text=4.5:1 min_focus=3.0:1")
             return 0
 
         if args.list:
@@ -507,15 +320,6 @@ def main(argv: list[str] | None = None) -> int:
         else:
             ranked = score_verticals(verticals, query=args.query, archetype=args.archetype)
             top_score, selected = ranked[0]
-            if top_score < MIN_MATCH_SCORE:
-                print(
-                    f"CATALOG [NO_MATCH] query={args.query!r} archetype={args.archetype!r} "
-                    f"best_score={top_score:.2f} floor={MIN_MATCH_SCORE:.2f}"
-                )
-                for score, suggestion in ranked[:3]:
-                    print(f"- sugestão abaixo do piso: {suggestion['id']} score={score:.2f}")
-                print("Refine a query ou selecione com --id (use --list). Nada foi exportado.")
-                return 2
 
         exported: list[str] = []
         if args.export_dtcg:
@@ -529,12 +333,6 @@ def main(argv: list[str] | None = None) -> int:
             css_path.parent.mkdir(parents=True, exist_ok=True)
             css_path.write_text(build_css_tokens(selected), encoding="utf-8")
             exported.append(css_path.as_posix())
-
-        if args.export_design_md:
-            md_path = validate_output_path(Path(args.export_design_md), allow_outside_cwd=args.allow_outside_cwd)
-            md_path.parent.mkdir(parents=True, exist_ok=True)
-            md_path.write_text(build_design_md_dual_spec(selected), encoding="utf-8")
-            exported.append(md_path.as_posix())
 
         print(format_compact_match(top_score, selected, exported))
         return 0

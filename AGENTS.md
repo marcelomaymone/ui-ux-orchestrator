@@ -1,25 +1,24 @@
 # Diretrizes do Repositório (`AGENTS.md`)
 
-Você está trabalhando no repositório de autoria da Skill **`ui-ux-orchestrator`**. Siga rigorosamente estas regras ao evoluir ou manter os arquivos da Skill:
+Você está trabalhando no repositório oficial da Skill **`ui-ux-orchestrator`**. Siga rigorosamente estas regras ao evoluir qualquer arquivo do projeto:
 
-1. **Orçamento Estrito de Contexto (*Progressive Disclosure*):**
-   - O arquivo principal `skills/ui-ux-orchestrator/SKILL.md` deve permanecer enxuto (**meta estrita: < 2.000 tokens**).
-   - Ele atua exclusivamente como **roteador de fases**, **classificador de superfície**, **orquestrador de artefatos pré-código STE** e **guardião de codificação segura (STRIDE + SOLID) e acessibilidade**.
-   - Playbooks detalhados, matrizes de regras, tabelas de animação e checklists residem em `skills/ui-ux-orchestrator/references/` e são carregados apenas sob demanda.
+1. **Orçamento Estrito de Contexto e Escrita em ASD-STE100 Estrito:**
+   - O arquivo principal `skills/ui-ux-orchestrator/SKILL.md` deve permanecer **estritamente abaixo de 2.000 tokens** (`< 7.500` bytes).
+   - **100% dos arquivos Markdown da Skill** (`SKILL.md`, `references/*.md`, `resources/*.template.md` e `examples/**/*.md`) devem passar em `scripts/ste_linter.py --strict` com **`errors=0` e `warnings=0`**.
+   - Utilize frases ativas com até `24` palavras (modo procedural), zero barras `/` ambíguas em prosa, métricas ou normas técnicas para adjetivos e valores padrão explícitos para itens opcionais.
 
-2. **Governança Pré-Código com ASD-STE100 (`bmad-ste-enforcer`):**
-   - Os artefatos gerados nas fases de Planejamento (`docs/ui-ux/UX_PLAN.md`) e Especificação (`docs/DESIGN_SYSTEM.md` e `docs/ui-ux/UI_SPEC.md`) seguem os templates de `skills/ui-ux-orchestrator/resources/` e são validados deterministicamente via `skills/ui-ux-orchestrator/scripts/ste_linter.py` (Python 3.10+ stdlib pura, sem dependências `pip`).
-   - Sempre preserve a economia de tokens do linter: relatório completo gravado em JSON no disco e apenas sumário `<= 10` linhas lido no `stdout`. Nunca execute o linter linguístico sobre arquivos de código-fonte.
+2. **Roteamento Multimodal (4 Modos) e Pipeline Adaptativo (3 Tiers):**
+   - Preserve os 4 modos de entrada no `SKILL.md`: `plan-build`, `refine` (`/polish`, `/distill`, `/bolder`, `/quieter`, `/typeset`), `audit` e `tokens`.
+   - No modo `plan-build`, respeite a triagem em 3 Tiers: **Tier 1** (`< 30` linhas sem novo estado ou rota), **Tier 2** (Feature Brownfield com `UI_SPEC.md` híbrido) e **Tier 3** (Greenfield com `design_catalog.py` + `UX_PLAN.md` + `DESIGN_SYSTEM.md` + `UI_SPEC.md`).
 
-3. **Prevenção de Colisão de Memória de Design:**
-   - Nunca crie múltiplos arquivos concorrentes de Design System (`MASTER.md`, `.interface-design/system.md`). Toda memória persistente de tokens e decisões visuais do projeto-alvo converge para um único `DESIGN_SYSTEM.md` canônico, enquanto `UX_PLAN.md` e `UI_SPEC.md` registram o planejamento e o contrato pré-código da funcionalidade.
+3. **Três Ferramentas Determinísticas Python 3.10+ Stdlib (Zero `pip`):**
+   - `scripts/design_catalog.py`: bootstrap por domínio sobre `resources/ui-ux-catalog.json` (12 verticais com contraste WCAG 2.2 AA `>= 4.5:1` verificado matematicamente e exportação W3C DTCG / CSS).
+   - `scripts/ste_linter.py`: auditoria pré-código ASD-STE100 com dicionário modular bilíngue `dictionaries/ste-ui-ux-dictionary.json`.
+   - `scripts/ui_code_gate.py`: auditoria estática pós-código cobrindo STRIDE, WCAG 2.2 AA, Core Web Vitals, Motion GPU, tokens W3C DTCG e SOLID.
+   - Os 3 scripts devem imprimir **no máximo 10 linhas** no `stdout` para economia estrita de tokens.
 
-4. **Separação Clara entre Perfis de Superfície:**
-   - **Modo Expressivo (Marketing / Landing / E-commerce Vitrine / Editorial):** direção estética autoral, pares tipográficos curados e destilação anti-slop (`references/creative-direction.md`).
-   - **Modo Produto Denso (SaaS / Dashboards / Data Grids / Formulários / LMS / Workspaces):** densidade controlada, `tabular-nums`, tokens W3C DTCG e cobertura dos 9 estados (`references/product-density-tokens.md`).
+4. **Prevenção de Colisão de Memória Visual:**
+   - Toda memória persistente de tokens e direção estética converge para um único `DESIGN_SYSTEM.md` canônico (nunca crie `MASTER.md` ou `.interface-design/system.md`).
 
-5. **Codificação Direta Segura (STRIDE + SOLID + Programação Defensiva):**
-   - Toda instrução de geração ou refatoração de código de UI deve obedecer a `references/secure-coding-stride-solid.md` (mitigação STRIDE completa no frontend, princípios SOLID em componentes/hooks/adapters, *Discriminated Unions*, tipagem estrita sem `any` e defaults *fail-closed*).
-
-6. **Integração com Capacidades Nativas Locais:**
-   - Sempre que `modern-web-guidance`, `a11y-debugging`, `debug-optimize-lcp` ou `inspect-in-devtools` estiverem disponíveis no ambiente do agente, delegue a consulta de APIs web modernas e a inspeção em navegador real a essas skills em vez de duplicar documentação.
+5. **Verificação Obrigatória Antes de Commits:**
+   - Execute `python3 -m unittest discover -s tests -v` antes de concluir qualquer alteração; todos os testes de linter, contraste WCAG, code gate, orçamento de tokens e links devem passar (`exit 0`).

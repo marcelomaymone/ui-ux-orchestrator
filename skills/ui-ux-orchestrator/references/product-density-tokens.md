@@ -1,58 +1,67 @@
-# Densidade de Produto, Tokens W3C DTCG & Playbooks Utilitários
+# Densidade de Produto, Tokens W3C DTCG e Primitivos `shadcn/ui`
 
-> Módulo carregado sob demanda para **Perfil Produto Denso** (SaaS B2B, Dashboards, Data Grids, Formulários Complexos, LMS e Workspaces).
-> Base conceitual: `Dammyjay93/interface-design`, `plugin87/ux-ui-agent-skills` (W3C DTCG) e `shadcn/ui`.
+> Módulo carregado para **Perfil Produto Denso** (SaaS, Dashboards, Data Grids, Formulários, LMS, Workspaces) e no modo `tokens`.
+> Sintetiza `Dammyjay93/interface-design`, `plugin87/ux-ui-agent-skills` (W3C DTCG) e `shadcn-ui/ui`.
 
 ---
 
-## 1. Escala de Densidade, Geometria e Tokens Semânticos
+## 1. Escala de Densidade, Geometria e Hierarquia W3C DTCG
 
-### 1.1. Escala Padrão de Densidade
-Mantenha alturas rigorosamente idênticas entre botões, inputs e selects na mesma linha de ação:
+Mantenha botões, campos `<input>` e seletores com altura idêntica na mesma barra horizontal:
 
-| Modo de Densidade | Altura de Controle | Padding Horizontal | Fonte Base UI | Caso de Uso Ideal |
+| Modo de Densidade | Altura do Controle | Padding Horizontal | Fonte Base | Domínio Recomendado |
 | :--- | :---: | :---: | :---: | :--- |
-| **`compact`** | `28px` – `32px` | `8px` – `10px` | `12px` – `13px` | Data Grids financeiros, IDEs, tabelas de logs, barras de filtro densas. |
-| **`comfortable`** *(padrão)* | `36px` | `12px` – `14px` | `14px` | SaaS B2B geral, painéis administrativos, configurações e CRMs. |
-| **`spacious`** | `44px` | `16px` | `16px` | Fluxos mobile/touch (Lei de Fitts `>= 44x44px`), onboarding e checkouts. |
+| **`compact`** | `28px` a `32px` | `8px` a `10px` | `12px` a `13px` | Data Grids financeiros, logs, cibersegurança e IDEs. |
+| **`comfortable`** | `36px` | `12px` a `14px` | `14px` | Padrão para SaaS B2B, painéis administrativos, CRMs e LMS. |
+| **`spacious`** | `44px` | `16px` | `16px` | Interfaces mobile touch (`>= 44px`), saúde, governo e checkouts. |
 
-### 1.2. Regras Geométricas e Tipográficas Inegociáveis
-- **Números Tabulares Obrigatórios:** toda coluna numérica, KPI, preço, contador, cronômetro ou data exige `font-variant-numeric: tabular-nums` para alinhamento vertical perfeito dos dígitos.
-- **Raios Concêntricos:** em elementos aninhados, aplique `raio_externo = raio_interno + padding` (ex.: botão interno com `radius: 6px` dentro de barra com `padding: 4px` exige contêiner externo com `radius: 10px`).
-- **Camadas por Borda Sutil (Não Sombra Pesada):** em interfaces densas, separe superfícies com bordas de `1px` (`--border-subtle`) e incremento leve de luminosidade entre `--bg-canvas`, `--bg-surface` e `--bg-elevated`.
+### Regras Geométricas e Camadas de Tokens
 
-### 1.3. Hierarquia W3C Design Tokens (DTCG)
-1. **Primitivos:** valores brutos sem contexto (`slate-900`, `blue-600`, `space-4`). *Nunca consumidos diretamente pelos componentes.*
-2. **Semânticos:** intenção na interface (`--bg-surface`, `--text-secondary`, `--action-primary`, `--status-danger`). *Camada padrão de consumo.*
-3. **Componente:** overrides isolados quando indispensável (`--table-header-bg`, `--input-border-focus`).
+- **Números Tabulares:** aplique `font-variant-numeric: tabular-nums` em KPIs, preços, datas, contadores e colunas numéricas.
+- **Raios Concêntricos:** calcule cantos aninhados pela fórmula `raio_externo = raio_interno + padding` (ex.: `6px + 4px = 10px`).
+- **Três Camadas W3C DTCG:** isole tokens **Primitivos** (`#0F52BA`), exponha tokens **Semânticos** (`--action-primary`, `--bg-surface`) aos componentes e restrinja tokens de **Componente** a exceções documentadas.
 
 ---
 
-## 2. Playbooks Canônicos por Arquétipo de Produto
+## 2. Protocolo de Composição com `shadcn/ui` e `components.json`
 
-### 2.1. Formulários (Simples, Complexos e Multi-Step Wizards)
-- **Fluxo Vertical Único:** prefira coluna única para maximizar velocidade de preenchimento; divida linha apenas para pares naturais curtos (ex.: `CEP` + `UF`, `Data Início` + `Data Fim`).
-- **Labels Permanentes:** `<label>` sempre visível acima do campo. **Proibido** usar `placeholder` como substituto de rótulo.
-- **Validação *Reward Early, Punish Late*:** valide no `onBlur` (ao sair do campo) e revalide no `onChange` **somente após** o campo já ter apresentado erro. Vincule a mensagem ao input com `aria-describedby` e `aria-invalid="true"`.
-- **Wizards Multi-Step:** exiba etapa atual e total (`Passo 2 de 4`), permita voltar sem perda de estado e previna envio duplicado travando o botão primário durante submissão sem alterar sua largura.
+Quando o repositório contiver `components.json` (stack React e Tailwind CSS):
 
-### 2.2. Data Grids Densos e Tabelas Corporativas
-- **Alinhamento Semântico:** texto e identificadores nominais alinhados à **esquerda**; valores monetários, quantidades, percentuais e métricas alinhados à **direita** (`tabular-nums`); badges curtos ou checkboxes centralizados.
-- **Escala e Navegação:** cabeçalho fixo (`position: sticky; top: 0`), ordenação explícita (`aria-sort`), busca com `debounce` (`300ms`), facetas combináveis com contador ativo e botão `"Limpar filtros"`.
-- **Ações em Massa (*Bulk Actions*):** ao selecionar `>= 1` linha via checkbox (com suporte a estado `indeterminate` no topo), exiba barra de ação contextual indicando `"N itens selecionados"`.
-- **Performance & Mobile:** virtualize linhas acima de `100` registros visíveis. Em telas estreitas (`< 768px`), use contêiner com scroll horizontal sinalizado e primeira coluna fixa, ou converta em *cards* estruturados quando comparação colunar não for crítica.
+1. Leia `components.json` primeiro para respeitar aliases de importação (`@/components/ui`), prefixos CSS e biblioteca de ícones configurada.
+2. Componha telas sobre primitivos instalados (`Dialog`, `Sheet`, `Popover`, `Select`, `Table`) sem reescrever gestão manual de foco que o Radix ou Base UI já entrega.
+3. Consuma variáveis semânticas do tema (`bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border`) evitando cores hexadecimais literais no JSX.
+4. Estenda variantes com `cva` preservando encaminhamento de `ref` e atributos HTML nativos.
 
-### 2.3. Dashboards Analíticos e Operacionais
-- **Pirâmide Invertida:**
-  1. **Topo:** 3 a 5 *Stat Cards* com métrica principal, variação relativa (ex.: `+12,4% vs. mês anterior`) e contexto temporal claro.
-  2. **Meio:** até 2 ou 3 gráficos primários por dobra (Linha/Área = série temporal; Barra horizontal = ranking categórico; evite pizza com `> 4` fatias).
-  3. **Base:** tabela acionável filtrada pelo contexto superior.
-- **Acessibilidade de Dados:** nunca diferencie séries apenas pela cor; combine traço, rótulo direto, ícone de tendência (`↑` / `↓`) e tooltip navegável por teclado. Sincronize filtros globais (ex.: *Date Range*) via query string da URL.
+---
 
-### 2.4. Ambientes de Ensino (LMS / EdTech)
-- **Modo Foco:** área principal dedicada ao conteúdo/player com controles acessíveis por teclado (velocidade, legendas, capítulos) e grade curricular lateral retrátil exibindo percentual concluído por módulo.
-- **Continuidade e Avaliações:** botão evidente de `"Continuar de onde parou"`, salvamento incremental de respostas em quizzes contra queda de rede e feedback explicativo imediato ou ao final da tentativa.
+## 3. Playbooks Canônicos dos 5 Arquétipos Utilitários
 
-### 2.5. Workspaces Transacionais (Kanban, Editores, Chat, Ferramentas IA)
-- **Atalhos e *Command Palette*:** ofereça atalhos documentados e paleta rápida (`Cmd/Ctrl + K`) sem capturar atalhos nativos do navegador ou leitor de tela.
-- **URL como Estado & *Optimistic UI*:** reflita aba ativa, item aberto, filtro e ordenação na URL. Aplique atualização otimista imediata em ações frequentes (mover card, favoritar, renomear) com *rollback* determinístico e notificação clara se a API falhar.
+### 3.1. Formulários e Wizards Multi-Etapa
+
+- Estruture formulários em coluna única; divida linha somente em pares curtos naturais como `CEP` e `UF`.
+- Mantenha `<label>` visível permanente acima de cada controle; nunca use `placeholder` como substituto de rótulo.
+- Valide no `onBlur` e revalide no `onChange` apenas após o primeiro erro, vinculando mensagens via `aria-describedby` e `aria-invalid="true"`.
+- Em Wizards, mostre progresso numérico (`Etapa 2 de 4`), preserve dados ao voltar e trave envio duplicado mantendo largura fixa no botão.
+
+### 3.2. Data Grids e Tabelas Corporativas
+
+- Alinhe textos à esquerda, números e moedas à direita (`tabular-nums`) e caixas de seleção ao centro.
+- Fixe o cabeçalho (`position: sticky; top: 0`), exponha ordenação com `aria-sort` e aplique `debounce` de `300ms` na busca.
+- Exiba barra contextual de ações em lote quando `>= 1` linha estiver marcada, suportando checkbox mestre `indeterminate`.
+- Paginar ou virtualizar listas acima de `100` linhas visíveis; em viewports `< 768px`, sinalize rolagem horizontal com primeira coluna fixa ou empilhe cartões.
+
+### 3.3. Dashboards Analíticos e Operacionais
+
+- Organize em pirâmide invertida: 3 a 5 *Stat Cards* com variação percentual no topo, até 3 gráficos no meio e tabela filtrável na base.
+- Escolha gráficos objetivos: linha para tendência temporal, barra horizontal para ranking categórico e zero gráfico de pizza com `> 4` fatias.
+- Diferencie séries combinando padrão de traço, rótulo direto e ícone (`↑` ou `↓`); sincronize filtros de período na URL.
+
+### 3.4. Ambientes de Ensino (LMS e EdTech)
+
+- Priorize área de estudo sem distração com controles de mídia operáveis por teclado e grade curricular lateral retrátil com percentual concluído.
+- Destaque ação `"Continuar aula"` e salve respostas de avaliações incrementalmente contra quedas de conexão.
+
+### 3.5. Workspaces Transacionais (Kanban, Editores e Ferramentas IA)
+
+- Ofereça paleta de comandos (`Cmd/Ctrl + K`) sem capturar atalhos nativos do navegador ou leitores de tela.
+- Reflita aba, item ativo e filtro na URL e aplique atualização otimista com `rollback` determinístico e alerta claro em caso de erro HTTP.

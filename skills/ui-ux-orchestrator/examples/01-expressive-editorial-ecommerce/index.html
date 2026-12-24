@@ -4,12 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mantiqueira Torrefação — Microlote Catuaí Vermelho</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap"
-  >
   <link rel="stylesheet" href="./tokens.css">
 </head>
 <body>
@@ -112,19 +106,6 @@
               <span id="cep-error" class="status-error" role="alert" hidden></span>
             </div>
 
-            <p class="measure">
-              Frete: <output id="shipping-quote" class="tabular-price">—</output>
-              <span id="shipping-eta"></span><br>
-              Total: <output id="order-total" class="tabular-price">—</output>
-            </p>
-
-            <div class="field-group">
-              <label class="club-toggle" for="club-permission">
-                <input id="club-permission" type="checkbox">
-                Assinante ativo do Clube Reserva (simulação de permissão)
-              </label>
-            </div>
-
             <button id="reserve-btn" class="btn btn-primary" type="submit">
               Reservar microlote
             </button>
@@ -135,7 +116,7 @@
         <button id="retry-btn" class="btn" type="button" hidden>
           Tentar novamente
         </button>
-        <div id="polite-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+        <div id="polite-announcer" aria-live="polite" hidden></div>
       </aside>
     </main>
 
@@ -145,7 +126,6 @@
         Seu pedido foi registrado com preço validado no servidor. Código da reserva:
         <strong id="receipt-code">PENDENTE</strong>
       </p>
-      <p id="receipt-detail" class="measure"></p>
       <button id="close-dialog-btn" class="btn" type="button">
         Fechar comprovante
       </button>

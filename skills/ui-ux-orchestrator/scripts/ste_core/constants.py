@@ -154,7 +154,9 @@ DEFAULT_APPROVED_ADJECTIVES: frozenset[str] = frozenset({
 })
 
 ALLOWED_SLASH_PROTOCOLS_RE = re.compile(
-    r"\b(?:TCP/IP|CI/CD|I/O|R/W|HTTP/1\.1|HTTP/2|HTTP/3|UTF-8|OS/2|24/7|UI/UX|UX/UI|A/B)\b",
+    r"\b(?:TCP/IP|CI/CD|I/O|R/W|HTTP/1\.1|HTTP/2|HTTP/3|UTF-8|OS/2|24/7|UI/UX|UX/UI|A/B"
+    r"|HTML/CSS/JS|HTML/CSS|CSS/JS|SSR/CSR|RBAC/ABAC|LGPD/GDPR|Cmd/Ctrl|Ctrl/Cmd|PLP/PDP"
+    r"|SRP/DIP|SRP/OCP|ISP/DIP|LSP/ISP)\b",
     re.IGNORECASE,
 )
 URL_RE = re.compile(r"https?://[^\s)\]>\"']+")
@@ -187,7 +189,7 @@ PT_MULTI_ACTION_RE = re.compile(
     re.IGNORECASE,
 )
 PT_PASSIVE_VOICE_RE = re.compile(
-    r"\b(?:[ée]|s[aã]o|foi|foram|ser[aá]|ser[aã]o|seja|sejam|deve\s+ser|devem\s+ser)\s+"
+    r"\b(?:[éÉ]|s[aã]o|foi|foram|ser[aá]|ser[aã]o|seja|sejam|deve\s+ser|devem\s+ser)\s+"
     r"([a-zà-öø-ÿ]+(?:ado|ada|ados|adas|ido|ida|idos|idas))\b",
     re.IGNORECASE,
 )

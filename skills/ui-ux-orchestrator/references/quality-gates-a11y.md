@@ -1,40 +1,64 @@
-# Quality Gates Determinísticos: Acessibilidade (WCAG 2.2), CWV & Segurança
+# Quality Gates Finais: WCAG 2.2 AA, Core Web Vitals, Diff Review e Runtime
 
-> Módulo carregado obrigatoriamente na **Fase Final de Auditoria (Definition of Done)** antes de declarar qualquer entrega de UI/UX concluída.
-> Base conceitual: `vercel-labs/agent-skills@web-design-guidelines`, `jakubkrehel/skills@better-accessibility`, `addyosmani/web-quality-skills` e práticas STRIDE/SOLID.
-
----
-
-## 1. Checklist Estático Bloqueante (Revisão de Código)
-
-### Gate A — Semântica HTML5, Teclado & Foco (WCAG 2.2 AA)
-- [ ] **Elementos Interativos Nativos:** ações disparam `<button type="button">` (ou `type="submit"` em `<form>`); mudanças de rota/URL usam `<a href="...">`. Zero `<div onClick>` ou `<span onClick>`.
-- [ ] **Landmarks Estruturais:** página organizada com `<header>`, `<nav>`, `<main>` único, `<section>`/`<article>` rotulados e `<footer>`.
-- [ ] **Foco Visível Nítido:** todos os controles exibem `:focus-visible` com espessura `>= 2px` e contraste `>= 3.0:1` contra o fundo adjacente. Nenhum `outline: none` sem substituto equivalente.
-- [ ] **Sobreposições Acessíveis:** modais e gavetas usam `<dialog>` nativo (ou primitivo WAI-ARIA equivalente com `role="dialog"`, `aria-modal="true"`), prendem o foco (*focus trap*), fecham com `Escape` e devolvem o foco ao elemento acionador ao fechar.
-- [ ] **Alvos de Toque (WCAG 2.5.8 / Lei de Fitts):** controles interativos respeitam área mínima efetiva (`>= 24x24px` estrito WCAG AA; `>= 44x44px` recomendado mobile e `>= 32x32px` desktop).
-
-### Gate B — Formulários, Contraste & Matriz dos 9 Estados
-- [ ] **Rótulos e Erros Associados:** todo `<input>`, `<select>` e `<textarea>` possui `<label for="...">` visível (ou `aria-label` em botão puramente icônico + `aria-hidden="true"` no `<svg>`). Erros apontam via `aria-describedby` e `aria-invalid="true"`.
-- [ ] **Contraste Validado:** texto normal `>= 4.5:1`; texto grande (`>= 18pt` ou `>= 14pt bold`) e bordas/ícones funcionais `>= 3.0:1` tanto em tema claro quanto escuro. Status nunca depende apenas de cor.
-- [ ] **Cobertura dos 9 Estados:** `Ideal`, `Empty` (com CTA), `Loading` (`skeleton` sem CLS), `Error` (com recuperação e preservação de input), `Partial` (sem `undefined`/`NaN`), `Overflow` (truncamento/virtualização), `Interactive`, `Permission` (*fail-closed*) e `Success` (`aria-live`).
-
-### Gate C — Performance Percebida (Core Web Vitals) & Responsividade
-- [ ] **Estabilidade de Layout (`CLS <= 0.1`):** imagens, vídeos, ícones e *skeletons* declaram dimensões explícitas (`width`/`height` ou `aspect-ratio`); botões em `loading` preservam largura fixa.
-- [ ] **Prioridade de Carregamento (`LCP <= 2.5s`):** mídia principal acima da dobra usa `fetchpriority="high"` sem `loading="lazy"`; mídias abaixo da dobra usam `loading="lazy"`.
-- [ ] **Responsividade (`INP <= 200ms` & `320px–1920px+`):** zero rolagem horizontal acidental em `320px`; `tabular-nums` aplicado em números/tabelas; `prefers-reduced-motion` respeitado; listas `> 100` itens paginadas ou virtualizadas.
-
-### Gate D — Codificação Segura (STRIDE) & Arquitetura (SOLID)
-- [ ] **Anti-XSS & Anti-Injection (Tampering / Elevation):** zero uso não sanitizado de `innerHTML`/`dangerouslySetInnerHTML`/`v-html`; links externos com `rel="noopener noreferrer"`; URLs dinâmicas e redirects validados contra `javascript:` e Open Redirect.
-- [ ] **Zero Vazamento (Info Disclosure):** nenhum segredo no bundle cliente, nenhum token sensível ou PII em query strings ou `localStorage` desprotegido, nenhuma *stack trace* exposta na UI.
-- [ ] **Resiliência (DoS & Repudiation):** `AbortController` + timeout em fetches reativos, `debounce` em buscas, bloqueio de duplo clique em submissões e confirmação explícita em ações destrutivas.
-- [ ] **Higiene SOLID & Compilação:** componentes visuais desacoplados de chamadas HTTP diretas (SRP/DIP), props enxutas e tipadas sem `any` (ISP), wrappers preservando atributos nativos e `ref` (LSP), limpeza de listeners/timers garantida e zero placeholders `// TODO`.
+> Módulo obrigatório no **Gate 6** e no modo `audit`.
+> Sintetiza `vercel-labs/web-design-guidelines`, `addyosmani/web-quality-skills`, `jakubkrehel/skills` (`better-accessibility`, `interface-review`, `explain-interface`) e [`ui_code_gate.py`](../scripts/ui_code_gate.py).
 
 ---
 
-## 2. Protocolo de Verificação em Runtime (Chrome DevTools MCP)
+## 1. Automação Estática Obrigatória (`ui_code_gate.py`)
 
-Sempre que a aplicação estiver em execução local (servidor dev ativo) e as skills/ferramentas de navegador do Antigravity estiverem disponíveis no ambiente:
+Antes de encerrar qualquer implementação, refino ou auditoria, execute:
 
-1. **Árvore de Acessibilidade Real (`a11y-debugging`):** inspecione a página renderizada para confirmar nomes acessíveis computados, ausência de falhas de contraste no DOM vivo e ordem real de foco via teclado.
-2. **Métricas de Renderização (`debug-optimize-lcp` / `inspect-in-devtools`):** verifique ausência de erros no Console, falhas de rede/CORS, gargalos de LCP e deslocamentos de layout (CLS) em viewport desktop (`1280px`) e mobile (`375px`).
+```bash
+python3 <skill_dir>/scripts/ui_code_gate.py --path <arquivo_ou_pasta> --strict
+```
+
+Leia apenas o sumário de `<= 10` linhas no `stdout`. A entrega exige veredito `PASSED` (`exit 0`, `errors=0`, `warnings=0`). Exceções legítimas exigem comentário justificado `ui-gate-ignore: REGRA -- motivo técnico auditável`.
+
+---
+
+## 2. Checklist Binário dos 4 Gates de Engenharia
+
+### Gate A — Semântica HTML5, Teclado e Foco (WCAG 2.2 AA)
+
+- Ações utilizam `<button type="button">` ou `type="submit"`; mudanças de rota usam `<a href>` (`A11Y_NON_SEMANTIC_CLICK`).
+- Estrutura emprega landmarks `<header>`, `<nav>`, `<main>` único, `<section>` rotulada e `<footer>`.
+- Todos os controles exibem `:focus-visible` `>= 2px` com contraste `>= 3.0:1` (`A11Y_OUTLINE_REMOVED`).
+- Sobreposições utilizam `<dialog>` modal com captura de foco, fechamento via `Escape` e devolução de foco ao gatilho.
+- Áreas clicáveis respeitam `>= 44x44px` em mobile touch e `>= 32x32px` em desktop (`>= 24x24px` mínimo WCAG 2.5.8).
+
+### Gate B — Formulários, Contraste e Matriz dos 9 Estados
+
+- Todo `<input>`, `<select>` e `<textarea>` possui `<label>` visível associado ou `aria-label` em controle icônico (`A11Y_INPUT_NO_LABEL`).
+- Contraste cumpre `>= 4.5:1` em texto normal e `>= 3.0:1` em texto grande e bordas nos temas `light` e `dark` (verificável com `design_catalog.py --pair`).
+- Todos os **9 Estados Obrigatórios** estão implementados e verificados sem expor `undefined`, `null` ou `NaN`.
+
+### Gate C — Core Web Vitals, Motion e Tokens W3C DTCG
+
+- Imagens e `skeletons` reservam dimensões explícitas (`width` e `height` ou `aspect-ratio`) mantendo `CLS` <= `0.1` (`CWV_IMG_NO_DIMENSIONS` e `A11Y_IMG_MISSING_ALT`).
+- Mídia principal acima da dobra declara `fetchpriority="high"` sem `loading="lazy"` (`LCP` <= `2500ms`); mídias inferiores usam `loading="lazy"`.
+- Zero rolagem horizontal entre `320px` e `1920px`, `INP` <= `200ms`, `prefers-reduced-motion` ativo e zero cor hexadecimal literal fora da camada de tokens (`DTCG_HARDCODED_COLOR`).
+
+### Gate D — Segurança STRIDE e Arquitetura SOLID
+
+- Zero `innerHTML` não sanitizado, zero `javascript:`, `rel="noopener noreferrer"` em links externos e zero token ou PII em `localStorage` ou URL.
+- Componentes visuais desacoplados de transporte HTTP (`SOLID_INLINE_FETCH_JSX`), tipagem sem `any` (`SOLID_ANY_TYPE`), limpeza de listeners garantida e zero `TODO` (`CODE_OMISSION_TODO`).
+
+---
+
+## 3. Protocolo `interface-review` (Diffs Git) e `explain-interface`
+
+No modo `audit` sobre PRs ou commits existentes:
+
+1. Inspecione o diff (`git diff`) junto ao relatório de `ui_code_gate.py --strict`.
+2. Ordene achados por severidade: **Bloqueante** (STRIDE, teclado, `CLS` > `0.1`), **Alto** (estado omitido, contraste `< 4.5:1`, SOLID) e **Médio** (microcopy, tokens).
+3. Na ação `explain-interface` ou `/critique`, documente hierarquia visual, leis cognitivas atendidas, fluxo de foco e fronteiras STRIDE.
+
+---
+
+## 4. Auditoria em Runtime (Chrome DevTools MCP)
+
+Com servidor local ativo e skills de navegador disponíveis no ambiente:
+
+1. Acione `a11y-debugging` para validar árvore de acessibilidade viva, nomes computados e contraste real no DOM renderizado.
+2. Acione `debug-optimize-lcp` e `inspect-in-devtools` para aferir `LCP`, `CLS`, ausência de erros no Console e responsividade em `375px` e `1280px`.

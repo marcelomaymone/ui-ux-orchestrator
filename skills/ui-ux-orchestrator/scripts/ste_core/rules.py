@@ -58,6 +58,7 @@ class STELinter:
         self.bundle = load_dictionary_bundle(self.dict_path)
         self.omission_patterns = PT_OMISSION_PATTERNS if base_lang == "pt-BR" else ENG_OMISSION_PATTERNS
         self._banned_lookup, self._banned_regex = self._build_banned_matcher()
+        self._banned_pt_regex = self._build_banned_pt_matcher()
 
     @staticmethod
     def _validate_config(mode: str, lang: str) -> None:
@@ -100,6 +101,13 @@ class STELinter:
         sorted_terms = sorted(lookup.keys(), key=len, reverse=True)
         joined = "|".join(re.escape(term) for term in sorted_terms)
         return lookup, re.compile(rf"\b(?:{joined})\b", re.IGNORECASE)
+
+    def _build_banned_pt_matcher(self) -> re.Pattern[str] | None:
+        if not self.bundle.banned_synonyms_pt:
+            return None
+        sorted_terms = sorted(self.bundle.banned_synonyms_pt.keys(), key=len, reverse=True)
+        joined = "|".join(re.escape(term) for term in sorted_terms)
+        return re.compile(rf"\b(?:{joined})\b", re.IGNORECASE)
 
     @staticmethod
     def count_words(text: str) -> int:
@@ -238,10 +246,30 @@ class STELinter:
         return violations
 
     def _check_banned_synonyms(self, seg: LintSegment, lexical_text: str, effective_lang: str) -> list[dict[str, Any]]:
-        # Os dicionários lexicais carregados cobrem eng-US; evitar colisão com vocabulário nativo pt-BR
+        violations: list[dict[str, Any]] = []
+        if effective_lang == "pt-BR":
+            if self._banned_pt_regex is None:
+                return []
+            for match in self._banned_pt_regex.finditer(lexical_text):
+                tok = match.group(0)
+                rep = self.bundle.banned_synonyms_pt.get(tok.lower())
+                if rep is None:
+                    continue
+                violations.append(
+                    self._make_violation(
+                        line=seg.line,
+                        context=seg.context,
+                        rule="BANNED_DICTIONARY_SYNONYM",
+                        severity="ERROR",
+                        token=tok,
+                        message=f"Termo não aprovado '{tok}' detectado. Utilize '{rep}'.",
+                        suggestion=f"Substituir '{tok}' pelo termo canônico '{rep}'.",
+                    )
+                )
+            return violations
+
         if effective_lang != "eng-US" or self._banned_regex is None:
             return []
-        violations: list[dict[str, Any]] = []
         for match in self._banned_regex.finditer(lexical_text):
             tok = match.group(0)
             base_term = self._banned_lookup.get(tok.lower())
@@ -299,8 +327,9 @@ class STELinter:
     def _check_passive_voice(self, seg: LintSegment, lexical_text: str, effective_lang: str) -> list[dict[str, Any]]:
         violations: list[dict[str, Any]] = []
         if effective_lang == "pt-BR":
+            approved_pt = PT_APPROVED_ADJECTIVES | self.bundle.approved_adjectives_pt
             for m_pass in PT_PASSIVE_VOICE_RE.finditer(lexical_text):
-                if m_pass.group(1).lower() in PT_APPROVED_ADJECTIVES:
+                if m_pass.group(1).lower() in approved_pt:
                     continue
                 phrase = m_pass.group(0)
                 violations.append(

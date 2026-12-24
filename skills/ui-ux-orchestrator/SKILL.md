@@ -2,66 +2,77 @@
 name: ui-ux-orchestrator
 description: >-
   Orchestrates end-to-end UI design, UX architecture, ASD-STE100 pre-code planning
-  and specification artifacts, W3C design tokens, tactile motion, STRIDE/SOLID secure
-  frontend coding, and WCAG 2.2 quality gates using progressive disclosure. Use whenever
-  planning, specifying, designing, scaffolding, coding, refactoring, polishing, or
-  auditing user interfaces, design systems, landing pages, SaaS dashboards, or user flows.
+  and specification artifacts, W3C DTCG design tokens, directional refinement
+  (polish, distill, bolder, quieter, typeset), tactile GPU motion, STRIDE and SOLID
+  secure frontend coding, and automated WCAG 2.2 AA and Core Web Vitals quality
+  gates. Use whenever planning, specifying, designing, coding, refactoring,
+  polishing, or auditing web interfaces, design systems, landing pages, or SaaS apps.
 ---
 
 # UI/UX Orchestrator
 
-Coordena todo o ciclo de engenharia de interfaces unindo **especificações pré-código livres de ambiguidades e omissões (ASD-STE100)**, **memória única de Design System**, **direção estética por perfil de superfície**, **codificação direta segura (STRIDE + SOLID)**, **motion tátil** e **auditoria determinística WCAG 2.2 / Core Web Vitals**.
+Orquestra engenharia de interfaces com **especificações pré-código ASD-STE100**, **tokens W3C DTCG**, **codificação STRIDE e SOLID**, **motion GPU** e **auditoria WCAG 2.2 AA**.
 
-## Meta-Regras de Economia de Tokens e Zero-Omission
+## 1. Meta-Regras de Economia de Tokens e Zero-Omission
 
-1. **Contrato Pré-Código (*Spec-First + STE*):** Para novas telas, fluxos, design systems ou refatorações estruturais, gere e valide os artefatos das Fases 1 e 2 com [`scripts/ste_linter.py`](./scripts/ste_linter.py) antes de escrever código. *(Exceção: para micro-ajustes pontuais `< 30` linhas em componente já existente, leia o `DESIGN_SYSTEM.md` local e salte para a Fase 3).*
-2. **Clarificação em Lote Único (*Batch Clarification*):** Se restarem lacunas de negócio/UX (`ASK_USER`), liste **todas** em um único turno propondo *Smart Defaults* concretos de mercado.
-3. **Revelação Progressiva (*Lazy Loading*):** Carregue apenas os módulos de `references/` exigidos pela fase atual. Ao rodar `ste_linter.py`, leia somente o sumário de `<= 10` linhas no `stdout` — nunca copie o relatório JSON completo para o chat.
+1. **Fonte Única da Verdade:** concentre toda memória visual em um único `docs/DESIGN_SYSTEM.md` (proibido criar `MASTER.md` ou `.interface-design/system.md`).
+2. **Clarificação em Lote Único:** consolide todas as lacunas de negócio (`ASK_USER`) em um único turno com valores padrão explícitos.
+3. **Leitura Enxuta de Scripts:** execute os scripts de `scripts/` e leia somente o sumário de `<= 10` linhas no `stdout`.
+4. **Revelação Progressiva:** carregue exclusivamente o playbook de `references/` exigido pelo modo e pela fase ativa.
 
----
+## 2. Roteamento Multimodal por Intenção (4 Modos)
 
-## Pipeline Orquestrado em 5 Fases
+| Modo | Intenção do Pedido | Referências Carregadas | Ferramentas Determinísticas |
+| :--- | :--- | :--- | :--- |
+| **`plan-build`** | Criar ou refatorar tela, fluxo ou componente | Conforme Tier (Seção 3) | `design_catalog.py`, `ste_linter.py`, `ui_code_gate.py` |
+| **`refine`** | Aplicar `/polish`, `/distill`, `/bolder`, `/quieter` ou `/typeset` | [creative-direction.md](./references/creative-direction.md) e [motion-and-microinteractions.md](./references/motion-and-microinteractions.md) | `ui_code_gate.py --strict` |
+| **`audit`** | Revisar PR, diff Git, acessibilidade, performance ou STRIDE | [quality-gates-a11y.md](./references/quality-gates-a11y.md) | `ui_code_gate.py --strict` e Chrome DevTools MCP |
+| **`tokens`** | Criar ou migrar Design System para padrão W3C DTCG | [product-density-tokens.md](./references/product-density-tokens.md) e [ste-artifact-governance.md](./references/ste-artifact-governance.md) | `design_catalog.py` e `ste_linter.py --strict` |
 
-### Fase 1: Planejamento, Triagem & Memória de Design (`UX_PLAN.md` + `DESIGN_SYSTEM.md`)
+## 3. Triagem de Porte em 3 Tiers (Gate 0 do Modo `plan-build`)
 
-1. **Inspecione a Memória Existente (SSOT):** Procure `docs/DESIGN_SYSTEM.md`, `DESIGN_SYSTEM.md` ou `DESIGN.md` (além de `components.json` e tokens CSS/Tailwind). Nunca crie arquivos concorrentes como `MASTER.md` ou `.interface-design/system.md`.
-2. **Classifique o Perfil de Superfície e Carregue o Playbook:**
-   - **Perfil Expressivo** *(Landing Pages, Marketing, Portfólios, E-commerce Vitrine, Editorial)*: leia [creative-direction.md](./references/creative-direction.md).
-   - **Perfil Produto Denso** *(SaaS, Dashboards, Data Grids, Formulários, LMS, Workspaces)*: leia [product-density-tokens.md](./references/product-density-tokens.md).
-3. **Produza os Artefatos de Planejamento e Tokens:**
-   - Leia [ste-artifact-governance.md](./references/ste-artifact-governance.md).
-   - Gere `docs/ui-ux/UX_PLAN.md` a partir de [UX_PLAN.template.md](./resources/UX_PLAN.template.md) (JTBD, volume de dados, viewport, marcos, dependências, riscos e *Smart Defaults*).
-   - Se o projeto não possuir SSOT visual, instancie `docs/DESIGN_SYSTEM.md` a partir de [DESIGN_SYSTEM.template.md](./resources/DESIGN_SYSTEM.template.md).
-4. **Gate 1 (Verificação STE):** Valide cada artefato criado/editado executando:
+| Tier | Critério Objetivo de Escopo | Artefatos Pré-Código Exigidos |
+| :--- | :--- | :--- |
+| **Tier 1 (Hotfix)** | Ajuste `< 30` linhas em componente existente sem nova rota ou estado | Nenhum novo artefato; leia o `DESIGN_SYSTEM.md` local e avance ao Gate 5. |
+| **Tier 2 (Feature)** | Nova tela ou fluxo em projeto com `DESIGN_SYSTEM.md` homologado | Gere e valide `docs/ui-ux/UI_SPEC.md` híbrido (Gates 1 a 4 unificados). |
+| **Tier 3 (Greenfield)** | Novo produto, novo Design System ou épico multi-tela | Consulte `design_catalog.py` e valide `UX_PLAN.md`, `DESIGN_SYSTEM.md` e `UI_SPEC.md`. |
+
+## 4. Esteira Determinística dos 7 Gates (`plan-build`)
+
+### Gates 0 a 3 — Planejamento, Arquétipo e Tokens (`UX_PLAN.md` + `DESIGN_SYSTEM.md`)
+
+1. Inspecione `docs/DESIGN_SYSTEM.md`, `DESIGN.md`, `components.json` ou folhas de tokens CSS no repositório alvo.
+2. Classifique a superfície e carregue apenas um playbook visual:
+   - **Perfil Expressivo** *(Landing, Marketing, E-commerce Vitrine, Editorial)*: leia [creative-direction.md](./references/creative-direction.md).
+   - **Perfil Produto Denso** *(SaaS, Dashboard, DataGrid, Formulário, LMS, Workspace)*: leia [product-density-tokens.md](./references/product-density-tokens.md).
+3. No **Tier 3**, consulte a vertical de mercado com contraste WCAG 2.2 AA pré-validado (`>= 4.5:1`):
    ```bash
-   python3 <skill_dir>/scripts/ste_linter.py --file <artefato.md> --phase auto --lang auto --strict --report-path docs/ui-ux/reviews/ste-lint-report.json
+   python3 <skill_dir>/scripts/design_catalog.py --query "<dominio>" --archetype "<Arquetipo>"
    ```
-   Corrija violações `AUTO_FIX` diretamente (máx. 3 ciclos) e escale `ASK_USER` em lote único.
+4. No **Tier 3**, leia [ste-artifact-governance.md](./references/ste-artifact-governance.md) e gere `UX_PLAN.md` ([UX_PLAN.template.md](./resources/UX_PLAN.template.md)) e `DESIGN_SYSTEM.md` ([DESIGN_SYSTEM.template.md](./resources/DESIGN_SYSTEM.template.md)).
 
-### Fase 2: Especificação Determinística, 9 Estados & Ameaças (`UI_SPEC.md`)
+### Gate 4 — Especificação dos 9 Estados, Contratos SOLID e STRIDE (`UI_SPEC.md`)
 
-1. Leia [ux-heuristics-and-copy.md](./references/ux-heuristics-and-copy.md) (Leis de Hick, Fitts, Miller, Jakob, Doherty e UX Writing).
-2. Gere `docs/ui-ux/UI_SPEC.md` baseado em [UI_SPEC.template.md](./resources/UI_SPEC.template.md) contendo obrigatoriamente:
-   - Jornada principal em passos monoverbais ativos e hierarquia com **1 único CTA primário** por contexto.
-   - **Matriz Anti-Omissão dos 9 Estados:** `Ideal`, `Empty`, `Loading`, `Error`, `Partial`, `Overflow`, `Interactive`, `Permission` e `Success`.
-   - Decomposição atômica e contratos de `Props` com **tipos concretos** e **valores padrão explícitos** para todo item opcional.
-   - Contrato de acessibilidade (WCAG 2.2 AA), metas Core Web Vitals e **Matriz Pré-Código STRIDE**.
-3. **Gate 2 (Verificação STE):** Execute `ste_linter.py --file docs/ui-ux/UI_SPEC.md --phase ux-ui --lang auto --strict` até obter `PASSED` (`exit 0`).
+1. Nos **Tiers 2 e 3**, leia [ux-heuristics-and-copy.md](./references/ux-heuristics-and-copy.md) e instancie `docs/ui-ux/UI_SPEC.md` a partir de [UI_SPEC.template.md](./resources/UI_SPEC.template.md).
+2. Especifique os **9 Estados Obrigatórios** (`Ideal`, `Empty`, `Loading`, `Error`, `Partial`, `Overflow`, `Interactive`, `Permission`, `Success`), tipos concretos com valor padrão explícito e matriz STRIDE.
+3. Valide todos os artefatos Markdown gerados até obter `PASSED` (`exit 0`, máximo de 3 ciclos `AUTO_FIX`):
+   ```bash
+   python3 <skill_dir>/scripts/ste_linter.py --file <artefato.md> --phase auto --lang auto --strict
+   ```
 
-### Fase 3: Codificação Direta Segura (STRIDE + SOLID + Web Moderna)
+### Gate 5 — Codificação Direta Segura (STRIDE + SOLID + Web Moderna)
 
-1. Leia obrigatoriamente [secure-coding-stride-solid.md](./references/secure-coding-stride-solid.md).
-2. Se a skill `modern-web-guidance` estiver disponível no ambiente, acione-a antes de codificar HTML/CSS/JS moderno (`<dialog>`, `popover`, Container Queries, View Transitions, Anchor Positioning). Em projetos com `shadcn/ui`, componha sobre os primitivos locais preservando semântica e foco nativos.
-3. Implemente o código cumprindo integralmente `UI_SPEC.md` e `DESIGN_SYSTEM.md`:
-   - **STRIDE & Defesa em Profundidade:** proíba `innerHTML`/XSS não sanitizado; valide schemas na fronteira de rede/URL/storage; exija `rel="noopener noreferrer"` e validação contra `javascript:`/Open Redirect; nunca exponha segredos no bundle nem tokens sensíveis/PII em `localStorage` ou URLs; aplique `AbortController`, timeout, `debounce`, virtualização (`> 100` itens), confirmação em ações destrutivas, bloqueio de duplo clique e RBAC visual *fail-closed*.
-   - **SOLID & Programação Defensiva:** separe UI apresentacional pura, hooks de estado e adapters de API (SRP/DIP); estenda por composição e variantes tipadas (OCP); preserve atributos HTML nativos e `ref` (LSP); mantenha `Props` segregadas sem `any` (ISP); modele os 9 estados com *Discriminated Unions* e limpe listeners/timers na desmontagem.
+1. Leia [secure-coding-stride-solid.md](./references/secure-coding-stride-solid.md) antes de criar ou editar código.
+2. Acione `modern-web-guidance` quando disponível para APIs modernas (`<dialog>`, `popover`, Container Queries, View Transitions) ou `generative_ui` para widgets demonstrativos.
+3. Em repositórios com `components.json`, componha sobre primitivos `shadcn/ui` preservando foco nativo e tokens semânticos.
+4. Aplique defesa STRIDE (zero `innerHTML` sem `DOMPurify`, validação de schema na fronteira, `AbortController` com timeout `<= 8000ms`, `debounce`, virtualização `> 100` itens e RBAC *fail-closed*).
+5. Estruture código SOLID (SRP/DIP separando UI pura, hooks e gateways; OCP por composição; LSP preservando `ref` e atributos nativos; ISP sem `any`; *Discriminated Unions*).
 
-### Fase 4: Motion Engineering & Destilação Anti-Slop
+### Gate 6 — Motion Tátil, Destilação e Quality Gate Final
 
-1. Leia [motion-and-microinteractions.md](./references/motion-and-microinteractions.md): anime exclusivamente `transform`, `opacity` ou `clip-path`, calibre duração pela frequência de uso e respeite `@media (prefers-reduced-motion: reduce)`.
-2. Execute destilação visual removendo cartões duplamente aninhados, badges supérfluos, sombras pesadas e *magic numbers* fora dos tokens semânticos.
-
-### Fase 5: Quality Gate Final (Código & Runtime)
-
-1. Valide toda a entrega contra o checklist bloqueante de [quality-gates-a11y.md](./references/quality-gates-a11y.md) (semântica HTML5, teclado/`Escape`, `:focus-visible`, contraste WCAG 2.2 AA, 9 estados, `CLS <= 0.1`, responsividade `320px–1920px+`, STRIDE e SOLID).
-2. Se houver aplicação rodando localmente e skills Chrome DevTools disponíveis (`a11y-debugging`, `debug-optimize-lcp`, `inspect-in-devtools`), inspecione a árvore de acessibilidade e métricas reais no navegador antes de encerrar.
+1. Leia [motion-and-microinteractions.md](./references/motion-and-microinteractions.md) e anime apenas `transform`, `opacity` ou `clip-path` respeitando `prefers-reduced-motion`.
+2. Execute o verificador estático pós-código e corrija violações até obter `PASSED` (`exit 0`):
+   ```bash
+   python3 <skill_dir>/scripts/ui_code_gate.py --path <arquivo_ou_pasta> --strict
+   ```
+3. Conclua o checklist de [quality-gates-a11y.md](./references/quality-gates-a11y.md) e, com servidor ativo, audite o DOM vivo via `a11y-debugging`, `debug-optimize-lcp` e `inspect-in-devtools`.

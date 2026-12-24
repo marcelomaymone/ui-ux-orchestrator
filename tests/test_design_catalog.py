@@ -67,24 +67,6 @@ class TestDesignCatalog(unittest.TestCase):
             self.assertIn("prefers-reduced-motion: reduce", css_text)
             self.assertIn("color-scheme: light dark;", css_text)
 
-    def test_export_design_md_dual_spec(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            md_file = Path(tmp) / "DESIGN_SYSTEM.md"
-            buf = io.StringIO()
-            with redirect_stdout(buf):
-                code = design_catalog.main([
-                    "--id",
-                    "devtools-ai",
-                    "--export-design-md",
-                    str(md_file),
-                    "--allow-outside-cwd",
-                ])
-            self.assertEqual(code, 0)
-            self.assertLessEqual(len(buf.getvalue().strip().splitlines()), 10)
-            text = md_file.read_text(encoding="utf-8")
-            for key in ("colors:", "typography:", "rounded:", "spacing:", "components:", "{colors.action-primary}"):
-                self.assertIn(key, text)
-
 
 if __name__ == "__main__":
     unittest.main()

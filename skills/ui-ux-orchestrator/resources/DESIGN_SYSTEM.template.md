@@ -3,12 +3,14 @@ artifact_type: design-system
 phase: ux-ui
 lang: pt-BR
 ste_mode: descriptive
-version: 1.0.0
+vertical_catalog_id: saas-b2b
+color_schemes: light-dark
+version: 2.0.0
 ---
 
 # Design System — Fonte Única da Verdade (`DESIGN_SYSTEM.md`)
 
-> Documento canônico que governa tokens, componentes, navegação, estados e acessibilidade do projeto. Valide alterações com `ste_linter.py --phase ux-ui --strict`.
+> Documento canônico que governa tokens W3C DTCG, componentes, navegação, estados e acessibilidade. Valide alterações com `ste_linter.py --phase ux-ui --strict`.
 
 ## 1. Perfil de Superfície e Direção Estética
 
@@ -21,18 +23,18 @@ version: 1.0.0
 
 | Papel Tipográfico | Tipo | Família e Configuração | Tamanho e Linha |
 | :--- | :--- | :--- | :--- |
-| **Display e Títulos** | `string` | Fonte primária com `letter-spacing: -0.02em`. | `24px` a `36px`, linha `1.2`. |
-| **Corpo de Leitura** | `string` | Fonte de interface com largura máxima de `65ch`. | `16px`, linha `1.5`. |
+| **Display e Títulos** | `string` | Fonte primária com `letter-spacing: -0.02em` e `text-wrap: balance`. | `24px` a `36px`, linha `1.2`. |
+| **Corpo de Leitura** | `string` | Fonte de interface com largura máxima entre `60ch` e `75ch`. | `16px`, linha `1.5`. |
 | **Dados e Métricas** | `string` | Fonte monoespaçada ou `font-variant-numeric: tabular-nums`. | `14px`, linha `1.4`. |
 | **Rótulos e Legendas** | `string` | Fonte de interface com peso `500`. | `12px`, linha `1.35`. |
 
 ## 3. Tokens Semânticos de Cor (Padrão W3C DTCG)
 
-Nunca utilize valores hexadecimais literais nos componentes. Mapeie cada superfície e interação para tokens semânticos.
+Configure `color-scheme: light dark` na raiz CSS. Nunca codifique valores hexadecimais literais fora da camada de tokens.
 
 | Token Semântico | Tipo | Papel na Interface | Requisito de Contraste |
 | :--- | :--- | :--- | :--- |
-| `--bg-canvas` | `color` | Plano de fundo principal da tela. | Base neutra para contraste >= 4.5:1. |
+| `--bg-canvas` | `color` | Plano de fundo principal da tela nos temas claro e escuro. | Base neutra para contraste >= 4.5:1. |
 | `--bg-surface` | `color` | Cartões, painéis, tabelas e barras laterais. | Diferenciação perceptível com borda de `1px`. |
 | `--bg-elevated` | `color` | Modais `<dialog>`, menus `popover` e gavetas. | Destaque sobre `--bg-surface` com foco visível. |
 | `--text-primary` | `color` | Títulos, valores principais e rótulos de formulário. | Contraste WCAG 2.2 AA >= 7.0:1 recomendado. |
@@ -46,13 +48,13 @@ Nunca utilize valores hexadecimais literais nos componentes. Mapeie cada superf�
 - **Grade Espacial:** Unidade base de `4px` (`4px`, `8px`, `12px`, `16px`, `24px`, `32px`, `48px`, `64px`).
 - **Escala de Densidade:** Controles alinhados em `28px` (compacto), `36px` (padrão) ou `44px` (toque mobile).
 - **Raios Concêntricos:** Calcular raio externo pela fórmula `raio_externo = raio_interno + padding`.
-- **Breakpoints Responsivos:** Suportar viewports de `320px` (mobile) até `1920px` (desktop) usando CSS Grid, Flexbox e Container Queries.
+- **Breakpoints Responsivos:** Suportar viewports de `320px` até `1920px` com CSS Grid, Flexbox, propriedades lógicas e Container Queries.
 
 ## 5. Física de Motion e Micro-interações
 
-- **Curva de Entrada e Saída:** Utilizar `cubic-bezier(0.22, 1, 0.36, 1)` apenas em `transform` e `opacity`.
+- **Curva de Entrada e Saída:** Utilizar `cubic-bezier(0.22, 1, 0.36, 1)` apenas em `transform`, `opacity` ou `clip-path`.
 - **Orçamento Temporal:** Limitar micro-interações a `120ms` e transições de modais ou gavetas a `220ms`.
-- **Acessibilidade Vestibular:** Reduzir deslocamentos espaciais sob `@media (prefers-reduced-motion: reduce)` para <= `10ms`.
+- **Acessibilidade Vestibular:** Reduzir durações sob `@media (prefers-reduced-motion: reduce)` para <= `0.01ms`.
 
 ## 6. Padrão Global de Estados e Fluxos de Navegação
 
