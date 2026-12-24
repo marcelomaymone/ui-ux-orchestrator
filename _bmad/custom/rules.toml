@@ -1,4 +1,4 @@
-# BEGIN ui-ux-orchestrator v3.1.0 hooks
+# BEGIN ui-ux-orchestrator v3.0.0 hooks
 [[rules]]
 id = "uiux-post-prd-handoff"
 match = "bmad-agent-pm"
@@ -25,4 +25,4 @@ match = "bmad-agent-architect"
 persistent_facts = [
   "When docs/ui-ux/UI_SPEC.md or docs/ui-ux/EXECUTIVE_SUMMARY.md exist, consume their STRIDE boundaries, SOLID contracts, and WebGL/GSAP budgets before defining arch-spine or arch-epic."
 ]
-# END ui-ux-orchestrator v3.1.0 hooks
+# END ui-ux-orchestrator v3.0.0 hooks

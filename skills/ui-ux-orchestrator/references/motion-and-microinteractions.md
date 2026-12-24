@@ -2,6 +2,7 @@
 
 > Módulo carregado no **Gate 6** e nos modos `refine` e `audit`.
 > Sintetiza `emilkowalski/skills` (`emil-design-eng`, `animate`, `review-animations`) e `jakubkrehel/skills@better-motion`.
+> Para timelines complexas, `ScrollTrigger`, `useGSAP`, coreografia em 3 camadas e `dotLottie`, carregue também [gsap-and-motion-direction.md](./gsap-and-motion-direction.md).
 
 ---
 

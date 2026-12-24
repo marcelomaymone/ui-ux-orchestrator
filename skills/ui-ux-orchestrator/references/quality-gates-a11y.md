@@ -38,6 +38,8 @@ Leia apenas o sumário de `<= 10` linhas no `stdout`. A entrega exige veredito `
 - Imagens e `skeletons` reservam dimensões explícitas (`width` e `height` ou `aspect-ratio`) mantendo `CLS` <= `0.1` (`CWV_IMG_NO_DIMENSIONS` e `A11Y_IMG_MISSING_ALT`).
 - Mídia principal acima da dobra declara `fetchpriority="high"` sem `loading="lazy"` (`LCP` <= `2500ms`); mídias inferiores usam `loading="lazy"`.
 - Zero rolagem horizontal entre `320px` e `1920px`, `INP` <= `200ms`, `prefers-reduced-motion` ativo e zero cor hexadecimal literal fora da camada de tokens (`DTCG_HARDCODED_COLOR`).
+- Fluxos GSAP em React usam `useGSAP` (`GSAP_REACT_NO_CONTEXT`), registram plugins (`GSAP_MISSING_REGISTER_PLUGIN`), evitam `linear` espacial (`MOTION_LINEAR_SPATIAL`) e protegem animações JS e WebGL (`MOTION_NO_REDUCED_GUARD_JS`).
+- Cenas Three.js implementam descarte recursivo `.dispose()` de geometrias, materiais e renderer (`THREE_NO_DISPOSE`) e declaram `role="img"` com `aria-label`.
 
 ### Gate D — Segurança STRIDE e Arquitetura SOLID
 

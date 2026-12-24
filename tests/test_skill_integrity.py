@@ -52,6 +52,16 @@ class TestSkillIntegrity(unittest.TestCase):
                     broken.append(f"{md.relative_to(REPO_ROOT)} -> {raw_target}")
         self.assertEqual(broken, [], f"Broken relative Markdown links: {broken}")
 
+    def test_bmad_module_files_exist(self) -> None:
+        bmod = (SKILL_ROOT / "bmod.toml").read_text(encoding="utf-8")
+        customize = (SKILL_ROOT / "customize.toml").read_text(encoding="utf-8")
+        routing = (SKILL_ROOT / "help" / "routing.toml").read_text(encoding="utf-8")
+        self.assertIn('code = "uiux"', bmod)
+        self.assertIn('version = "3.0.0"', bmod)
+        self.assertIn("[module]", routing)
+        self.assertIn("[[slots]]", routing)
+        self.assertIn('target = "method"', routing)
+
 
 if __name__ == "__main__":
     unittest.main()

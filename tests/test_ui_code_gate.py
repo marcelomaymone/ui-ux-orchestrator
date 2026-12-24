@@ -103,6 +103,22 @@ class TestUICodeGate(unittest.TestCase):
         """
         self.assertIn("SOLID_ANY_TYPE", self._audit_snippet("unjustified.ts", unjustified))
 
+    def test_gsap_motion_and_threejs_rules_detected(self) -> None:
+        bad_gsap_three = """
+        export function SceneCard() {
+          const geom = new THREE.BoxGeometry(1, 1, 1);
+          gsap.from(".box", { x: 40, ease: "none", scrollTrigger: { trigger: ".box" } });
+          ScrollTrigger.refresh();
+          return <canvas aria-label="Cena 3D">{String(geom)}</canvas>;
+        }
+        """
+        rules = self._audit_snippet("SceneCard.tsx", bad_gsap_three)
+        self.assertIn("GSAP_REACT_NO_CONTEXT", rules)
+        self.assertIn("GSAP_MISSING_REGISTER_PLUGIN", rules)
+        self.assertIn("THREE_NO_DISPOSE", rules)
+        self.assertIn("MOTION_LINEAR_SPATIAL", rules)
+        self.assertIn("MOTION_NO_REDUCED_GUARD_JS", rules)
+
     def test_both_end_to_end_examples_pass_strict_gate(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "gate.json"

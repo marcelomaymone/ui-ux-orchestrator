@@ -240,6 +240,112 @@ def build_css_tokens(vertical: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def build_design_md_dual_spec(vertical: dict[str, Any]) -> str:
+    """Exporta DESIGN_SYSTEM.md Dual-Spec (W3C DTCG + schema DESIGN.md da Sally) em STE estrito."""
+    tl = vertical["tokens_light"]
+    td = vertical["tokens_dark"]
+    typo = vertical["typography"]
+    cr_primary = contrast_ratio(tl["text_primary"], tl["bg_canvas"])
+    cr_cta = contrast_ratio(tl["action_primary_fg"], tl["action_primary"])
+    vid = vertical["id"]
+    name = vertical["name"]
+    archetype = vertical["primary_archetype"]
+    profile = vertical["surface_profile"]
+
+    lines = [
+        "---",
+        "artifact_type: design-system",
+        "phase: ux-ui",
+        "lang: pt-BR",
+        "ste_mode: descriptive",
+        f"vertical_catalog_id: {vid}",
+        "color_schemes: light-dark",
+        "version: 3.0.0",
+        f"name: \"{name}\"",
+        f"description: \"Dual-Spec Design System for {name} ({vid}) aligned with W3C DTCG and Sally DESIGN.md.\"",
+        "colors:",
+        f"  canvas: \"{tl['bg_canvas']}\"",
+        f"  surface: \"{tl['bg_surface']}\"",
+        f"  elevated: \"{tl['bg_elevated']}\"",
+        f"  text-primary: \"{tl['text_primary']}\"",
+        f"  text-secondary: \"{tl['text_secondary']}\"",
+        f"  action-primary: \"{tl['action_primary']}\"",
+        f"  action-primary-fg: \"{tl['action_primary_fg']}\"",
+        f"  status-danger: \"{tl['status_danger']}\"",
+        f"  status-success: \"{tl['status_success']}\"",
+        f"  border-focus: \"{tl['border_focus']}\"",
+        f"  dark-canvas: \"{td['bg_canvas']}\"",
+        f"  dark-surface: \"{td['bg_surface']}\"",
+        "typography:",
+        f"  display: \"{typo['display']}\"",
+        f"  body: \"{typo['body']}\"",
+        f"  mono: \"{typo['mono']}\"",
+        "rounded:",
+        "  control: \"6px\"",
+        "  card: \"12px\"",
+        "  dialog: \"16px\"",
+        "spacing:",
+        "  unit: \"4px\"",
+        "  compact: \"28px\"",
+        "  comfortable: \"36px\"",
+        "  spacious: \"44px\"",
+        "components:",
+        "  button-primary:",
+        "    background: \"{colors.action-primary}\"",
+        "    color: \"{colors.action-primary-fg}\"",
+        "    radius: \"{rounded.control}\"",
+        "  surface-card:",
+        "    background: \"{colors.surface}\"",
+        "    radius: \"{rounded.card}\"",
+        "---",
+        "",
+        f"# Design System Dual-Spec — {name} (`DESIGN_SYSTEM.md`)",
+        "",
+        "> Documento canônico unificando W3C DTCG e o contrato `DESIGN.md` da Sally. Valide com `ste_linter.py --phase ux-ui --strict`.",
+        "",
+        "## 1. Perfil de Superfície e Direção Estética",
+        "",
+        f"- **Modo Dominante:** `{profile}`.",
+        f"- **Arquétipo Primário:** `{archetype}`.",
+        f"- **Densidade Padrão:** `{vertical['density_default']}`.",
+        f"- **Direção Visual:** {vertical['aesthetic_direction']}",
+        "",
+        "## 2. Tipografia e Contraste Verificado",
+        "",
+        "| Papel Tipográfico | Tipo | Família | Métrica |",
+        "| :--- | :--- | :--- | :--- |",
+        f"| **Display** | `string` | `{typo['display']}` | Contraste texto base `{cr_primary:.1f}:1` (WCAG 2.2 AA). |",
+        f"| **Corpo** | `string` | `{typo['body']}` | Largura entre `60ch` e `75ch`. |",
+        f"| **Dados** | `string` | `{typo['mono']}` | `{typo['numeric_rule']}`. |",
+        "",
+        "## 3. Tokens Semânticos de Cor (W3C DTCG)",
+        "",
+        "| Token Semântico | Tipo | Claro | Escuro |",
+        "| :--- | :--- | :--- | :--- |",
+        f"| `--bg-canvas` | `color` | `{tl['bg_canvas']}` | `{td['bg_canvas']}` |",
+        f"| `--bg-surface` | `color` | `{tl['bg_surface']}` | `{td['bg_surface']}` |",
+        f"| `--bg-elevated` | `color` | `{tl['bg_elevated']}` | `{td['bg_elevated']}` |",
+        f"| `--text-primary` | `color` | `{tl['text_primary']}` | `{td['text_primary']}` |",
+        f"| `--text-secondary` | `color` | `{tl['text_secondary']}` | `{td['text_secondary']}` |",
+        f"| `--action-primary` | `color` | `{tl['action_primary']}` ({cr_cta:.1f}:1) | `{td['action_primary']}` |",
+        f"| `--status-danger` | `color` | `{tl['status_danger']}` | `{td['status_danger']}` |",
+        f"| `--border-focus` | `color` | `{tl['border_focus']}` | `{td['border_focus']}` |",
+        "",
+        "## 4. Espaçamento e Motion",
+        "",
+        "- **Grade Espacial:** Unidade base de `4px` com controles em `28px`, `36px` ou `44px`.",
+        "- **Física de Motion:** Animar apenas `transform`, `opacity` ou `clip-path` com `cubic-bezier(0.22, 1, 0.36, 1)`.",
+        "- **Proteção Vestibular:** Respeitar `@media (prefers-reduced-motion: reduce)` em `0.01ms`.",
+        "",
+        "## 5. Segurança STRIDE e Padrão Global de Estados",
+        "",
+        f"- **Foco Prioritário:** {vertical['stride_focus'].replace('/', ' e ')}",
+        "- **Estados e Fluxos de Navegação:** todo componente interativo implementa estados de carregamento (`skeleton`), vazio, erro e foco por teclado.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def format_compact_match(score: float, vertical: dict[str, Any], exported: list[str]) -> str:
     """Formata saída estritamente <= 10 linhas para consumo econômico pelo LLM."""
     tl = vertical["tokens_light"]
@@ -269,6 +375,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--pair", nargs=2, metavar=("FG_HEX", "BG_HEX"), help="Compute WCAG contrast ratio between two hex colors")
     parser.add_argument("--export-dtcg", help="Write W3C DTCG JSON tokens to path")
     parser.add_argument("--export-css", help="Write CSS Custom Properties tokens to path")
+    parser.add_argument("--export-design-md", help="Write Dual-Spec DESIGN_SYSTEM.md (W3C DTCG + Sally DESIGN.md)")
     parser.add_argument("--allow-outside-cwd", action="store_true", help="Allow exporting files outside current working directory")
     return parser
 
@@ -333,6 +440,12 @@ def main(argv: list[str] | None = None) -> int:
             css_path.parent.mkdir(parents=True, exist_ok=True)
             css_path.write_text(build_css_tokens(selected), encoding="utf-8")
             exported.append(css_path.as_posix())
+
+        if args.export_design_md:
+            md_path = validate_output_path(Path(args.export_design_md), allow_outside_cwd=args.allow_outside_cwd)
+            md_path.parent.mkdir(parents=True, exist_ok=True)
+            md_path.write_text(build_design_md_dual_spec(selected), encoding="utf-8")
+            exported.append(md_path.as_posix())
 
         print(format_compact_match(top_score, selected, exported))
         return 0

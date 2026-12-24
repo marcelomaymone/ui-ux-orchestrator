@@ -5,7 +5,12 @@ tier: greenfield-or-epic
 lang: pt-BR
 ste_mode: procedural
 vertical_catalog_id: saas-b2b
-version: 2.0.0
+upstream_prd: "docs/PRD.md"
+upstream_brainstorming_ideas: "none"
+bmad_handoff_targets:
+  - bmad-agent-ux-designer
+  - bmad-agent-architect
+version: 3.0.0
 ---
 
 # Plano de UX e Triagem de Ambiguidade (`UX_PLAN.md`)
@@ -20,8 +25,9 @@ version: 2.0.0
 | **Perfil de Superfície** | Classificar entre `Expressivo`, `Produto Denso` ou `Híbrido`. | Arquétipo único registrado em `DESIGN_SYSTEM.md`. |
 | **Viewport e Dispositivo** | Priorizar `Mobile-first` (`320px` a `768px`) ou `Desktop-first` (`1024px` a `1920px`). | Zero rolagem horizontal entre `320px` e `1920px`. |
 | **Volume de Dados** | Estimar cardinalidade máxima de registros renderizados por tela. | Paginar ou virtualizar listas acima de 100 itens. |
+| **Rastreabilidade BMAD** | Registrar `upstream_prd` e `upstream_brainstorming_ideas` quando aplicável. | Handoff validado para Sally e Winston. |
 | **Marco 1 (Planejamento)** | Consolidar este plano e resolver lacunas em lote único. | Relatório `ste_linter.py` com 0 erros. |
-| **Marco 2 (Especificação)** | Homologar `DESIGN_SYSTEM.md` e `UI_SPEC.md` com `design_catalog.py`. | Cobertura dos 9 estados e matriz STRIDE. |
+| **Marco 2 (Especificação)** | Homologar `DESIGN_SYSTEM.md` Dual-Spec e `UI_SPEC.md` com `design_catalog.py`. | Cobertura dos 9 estados e matriz STRIDE. |
 | **Marco 3 (Codificação)** | Implementar componentes segundo princípios SOLID, STRIDE e WCAG 2.2. | Gate `ui_code_gate.py --strict` com 0 erros. |
 
 ## 2. Triagem de Ambiguidade e Padrões Assumidos
@@ -37,9 +43,10 @@ Registre todas as premissas assumidas em lote único para evitar ciclos extras. 
 ## 3. Dependências e Pré-Requisitos Técnicos
 
 1. Verificar a existência de `DESIGN_SYSTEM.md` e `components.json` no repositório alvo.
-2. Consultar vertical de domínio com `design_catalog.py` quando o projeto não possuir tokens.
-3. Mapear contratos de entrada e saída das APIs consumidas pela interface.
-4. Identificar políticas de autenticação, autorização RBAC e cabeçalhos CSP vigentes.
+2. Detectar o ambiente BMAD com `orchestrator_manifest.py detect-env` para definir o modo operacional.
+3. Consultar vertical de domínio com `design_catalog.py` quando o projeto não possuir tokens.
+4. Mapear contratos de entrada e saída das APIs consumidas pela interface.
+5. Identificar políticas de autenticação, autorização RBAC e cabeçalhos CSP vigentes.
 
 ## 4. Riscos e Mitigações Pré-Código
 

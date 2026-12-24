@@ -8,7 +8,7 @@ Este documento reúne e analisa as **Skills de Agentes (`SKILL.md`) mais bem ava
 
 ---
 
-## 1. Matriz Comparativa Geral (Top 11 Repositórios)
+## 1. Matriz Comparativa Geral (Top 14 Repositórios)
 
 | Repositório GitHub | Adoção (GitHub / `skills.sh`) | Peso em Contexto | Foco Principal | Papel Ideal na Orquestração |
 | :--- | :--- | :--- | :--- | :--- |
@@ -23,6 +23,9 @@ Este documento reúne e analisa as **Skills de Agentes (`SKILL.md`) mais bem ava
 | [`plugin87/ux-ui-agent-skills`](https://github.com/plugin87/ux-ui-agent-skills) (XIAS) | ~3,3k+ stars | **Alto** (26 skills + browser gates) | Padrão W3C DTCG Tokens e +50 *quality gates* automatizados em navegador | **Validação Hard-Gate de Design Tokens & Estados** |
 | [`addyosmani/web-quality-skills`](https://github.com/addyosmani/web-quality-skills) | ~3,3k+ stars / ~29k+ installs | **Médio** | Auditoria orientada a métricas: Core Web Vitals, Lighthouse, WCAG e performance | **Auditoria Pré-Deploy de Performance & A11y** |
 | [`uxuiprinciples/agent-skills`](https://github.com/uxuiprinciples/agent-skills) | Nicho acadêmico | **Baixo** (Markdown puro) | Heurísticas cognitivas e científicas (Lei de Fitts, Lei de Hick, *UX smells*) | **Consultor Conceitual de Fluxos & Usabilidade** |
+| [`greensock/gsap-skills`](https://github.com/greensock/gsap-skills) | Oficial GreenSock | **Baixo** (Modular por plugin) | Padrões oficiais GSAP (`useGSAP`, `ScrollTrigger`, `Flip`, `gsap.matchMedia()`) | **Engenharia de Timelines e Scroll Choreography** |
+| [`LottieFiles/motion-design-skill`](https://github.com/LottieFiles/motion-design-skill) | Oficial LottieFiles | **Baixo** (Markdown declarativo) | 12 princípios Disney para UI, coreografia em 3 camadas, proibição de `linear` espacial | **Direção Coreográfica de Movimento e `dotLottie`** |
+| [`img2threejs/img2threejs`](https://github.com/img2threejs/img2threejs) | Comunidade 3D Web | **Médio** (Pipeline 8 estágios) | Conversão procedural imagem para `THREE.Group` com PBR, pivôs e limpeza `.dispose()` | **Síntese Procedural 3D e WebGL Responsivo** |
 
 ---
 
@@ -249,3 +252,22 @@ npx skills add nextlevelbuilder/ui-ux-pro-max-skill
 > [!WARNING]
 > **Higiene e Segurança ao Instalar Skills Comunitárias:**
 > Antes de executar skills que contêm scripts locais (`scripts/*.py` ou `scripts/*.sh`, como no `ui-ux-pro-max` ou `plugin87`), revise os scripts baixados e prefira repositórios com autoria reconhecida e alto volume de estrelas/auditoria comunitária. Skills puramente declarativas em Markdown (`frontend-design`, `impeccable`, `emilkowalski/skills`, `jakubkrehel/skills`, `web-design-guidelines`) não executam binários arbitrários e oferecem superfície de risco muito menor.
+
+---
+
+## 5. Expansão v3.0.0 — Motion Choreography, GSAP e Three.js Procedural
+
+#### 12. `greensock/gsap-skills`
+* **Vantagens:** Cobre de forma oficial `gsap-core`, `gsap-timeline`, `gsap-scrolltrigger`, `gsap-plugins`, `gsap-react` (`useGSAP`), `gsap-performance` e `gsap.matchMedia()` para acessibilidade vestibular.
+* **Desvantagens:** Foco exclusivo em GSAP; requer integração explícita com tokens e regras WCAG do projeto.
+* **Incorporação na `ui-ux-orchestrator`:** Playbook `references/gsap-and-motion-direction.md` e regras `GSAP_REACT_NO_CONTEXT` / `GSAP_MISSING_REGISTER_PLUGIN` em `ui_code_gate.py`.
+
+#### 13. `LottieFiles/motion-design-skill`
+* **Vantagens:** Define direção de movimento antes da implementação (12 princípios Disney adaptados à UI, coreografia em 3 camadas `Hero` + `Secondary` + `Ambient` com contra-movimento de `20%` a `30%`, proibição de `linear` espacial e de fade-only).
+* **Desvantagens:** Declarativa; não executa auditoria estática de código por si só.
+* **Incorporação na `ui-ux-orchestrator`:** Playbook `references/gsap-and-motion-direction.md` e avisos `MOTION_LINEAR_SPATIAL` / `MOTION_NO_REDUCED_GUARD_JS` em `ui_code_gate.py`.
+
+#### 14. `img2threejs/img2threejs`
+* **Vantagens:** Estrutura geração 3D procedural em 8 estágios (`Blockout`, `Structural`, `Form`, `Material`, `Surface`, `Lighting`, `Interaction`, `Optimization`) produzindo `THREE.Group` limpo sem assets externos pesados.
+* **Desvantagens:** Pipeline original exige setup amplo quando usado isolado.
+* **Incorporação na `ui-ux-orchestrator`:** Motor stdlib `scripts/threejs_forge.py` (`probe`, `init-spec`, `validate --strict`, `codegen`), playbook `references/threejs-procedural-3d.md` e regra `THREE_NO_DISPOSE` em `ui_code_gate.py`.

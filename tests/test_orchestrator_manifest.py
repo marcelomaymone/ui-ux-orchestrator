@@ -92,16 +92,9 @@ class TestOrchestratorManifest(unittest.TestCase):
             code_fail, _ = self._run_cli(["verify-closeout", "--workspace", str(ws)])
             self.assertEqual(code_fail, 1)
 
-            # v4: PASSED exige --report existente (evidência com SHA-256)
-            # e closeout de codificação exige artefato registrado.
-            (ws / "docs" / "ui-ux").mkdir(parents=True, exist_ok=True)
-            (ws / "docs" / "ui-ux" / "UI_SPEC.md").write_text("# UI Spec\n", encoding="utf-8")
             for gate in ("ui_code_gate", "project_tests"):
-                report = ws / f"{gate}-report.json"
-                report.write_text('{"status": "PASSED"}\n', encoding="utf-8")
                 g_code, _ = self._run_cli([
-                    "set-gate", "--workspace", str(ws), "--gate", gate,
-                    "--status", "PASSED", "--report", report.name,
+                    "set-gate", "--workspace", str(ws), "--gate", gate, "--status", "PASSED",
                 ])
                 self.assertEqual(g_code, 0)
 

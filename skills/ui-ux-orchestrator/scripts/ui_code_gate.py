@@ -24,7 +24,8 @@ SUPPORTED_EXTENSIONS: frozenset[str] = frozenset({
 MARKUP_EXTENSIONS: frozenset[str] = frozenset({
     ".html", ".tsx", ".jsx", ".vue", ".svelte",
 })
-TS_EXTENSIONS: frozenset[str] = frozenset({".ts", ".tsx"})
+JS_EXTENSIONS: frozenset[str] = frozenset({".ts", ".tsx", ".js", ".jsx"})
+REACT_EXTENSIONS: frozenset[str] = frozenset({".tsx", ".jsx"})
 STYLE_EXTENSIONS: frozenset[str] = frozenset({".css", ".scss"})
 IGNORED_DIRS: frozenset[str] = frozenset({
     ".git", "node_modules", "dist", "build", ".next", ".venv", "venv", "__pycache__", "coverage",
@@ -83,6 +84,19 @@ LAYOUT_THRASH_RE = re.compile(
 CSS_ANIMATION_TRIGGER_RE = re.compile(r"(?:@keyframes\b|\btransition\s*:|\banimation\s*:)")
 REDUCED_MOTION_RE = re.compile(r"prefers-reduced-motion\s*:\s*reduce")
 HEX_COLOR_RE = re.compile(r"(?<![A-Za-z0-9_&])#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\b")
+
+# Padrões GSAP, Motion Choreography & Three.js
+GSAP_CALL_RE = re.compile(r"\bgsap\.(?:to|from|fromTo|timeline|set)\s*\(")
+GSAP_CONTEXT_GUARD_RE = re.compile(r"\b(?:useGSAP|gsap\.context|gsap\.matchMedia)\b")
+GSAP_PLUGIN_USE_RE = re.compile(r"\b(?:ScrollTrigger|Flip|Draggable|ScrollSmoother|MotionPathPlugin)\b")
+GSAP_REGISTER_PLUGIN_RE = re.compile(r"\bgsap\.registerPlugin\s*\(")
+THREE_RESOURCE_RE = re.compile(r"\bnew\s+THREE\.(?:WebGLRenderer|[A-Za-z0-9_]*(?:Geometry|Material))\s*\(")
+DISPOSE_CALL_RE = re.compile(r"\.dispose\s*\(")
+LINEAR_EASE_RE = re.compile(r"(?:ease\s*:\s*['\"](?:none|linear)['\"]|transition-timing-function\s*:\s*linear)")
+SPATIAL_PROP_RE = re.compile(r"\b(?:x|y|z|xPercent|yPercent|scale|translate[XYZ]?)\b")
+SCRUB_OR_LOOP_RE = re.compile(r"(?:\bscrub\b|repeat\s*:\s*-1)")
+JS_MOTION_TRIGGER_RE = re.compile(r"(?:\bgsap\.(?:to|from|fromTo|timeline)\s*\(|\brequestAnimationFrame\s*\(|\bsetAnimationLoop\s*\()")
+JS_REDUCED_GUARD_RE = re.compile(r"(?:\bgsap\.matchMedia\b|prefers-reduced-motion)")
 
 # Padrões SOLID & Anti-Omissão
 TODO_OMISSION_RE = re.compile(
@@ -236,7 +250,7 @@ class UICodeGate:
                     "Marcador de omissão (TODO/FIXME/WIP) deixado no código de interface.",
                     "Implementar o comportamento completo especificado em UI_SPEC.md antes da entrega.",
                 )
-            if ext in TS_EXTENSIONS and TS_ANY_RE.search(line):
+            if ext in {".ts", ".tsx"} and TS_ANY_RE.search(line):
                 add(
                     idx,
                     "SOLID",
@@ -375,6 +389,66 @@ class UICodeGate:
                     "Folha de estilos define transições ou animações sem @media (prefers-reduced-motion: reduce).",
                     "Adicionar bloco @media (prefers-reduced-motion: reduce) reduzindo durações para <= 0.01ms.",
                 )
+
+        # 5. GSAP, Motion Choreography & Three.js checks
+        if ext in JS_EXTENSIONS:
+            if ext in REACT_EXTENSIONS and GSAP_CALL_RE.search(content) and not GSAP_CONTEXT_GUARD_RE.search(content):
+                m_gsap = GSAP_CALL_RE.search(content)
+                add(
+                    _line_number_at(content, m_gsap.start()) if m_gsap else 1,
+                    "MOTION",
+                    "GSAP_REACT_NO_CONTEXT",
+                    "ERROR",
+                    "Uso de gsap.* em componente React sem useGSAP, gsap.context ou gsap.matchMedia.",
+                    "Encapsular animações React em useGSAP(() => { ... }, { scope }) para limpeza segura.",
+                )
+
+            if GSAP_PLUGIN_USE_RE.search(content) and not GSAP_REGISTER_PLUGIN_RE.search(content):
+                m_plugin = GSAP_PLUGIN_USE_RE.search(content)
+                add(
+                    _line_number_at(content, m_plugin.start()) if m_plugin else 1,
+                    "MOTION",
+                    "GSAP_MISSING_REGISTER_PLUGIN",
+                    "ERROR",
+                    "Plugin GSAP referenciado sem gsap.registerPlugin(...) no módulo.",
+                    "Registrar plugins explicitamente com gsap.registerPlugin(...) antes do uso.",
+                )
+
+            if THREE_RESOURCE_RE.search(content) and not DISPOSE_CALL_RE.search(content):
+                m_three = THREE_RESOURCE_RE.search(content)
+                add(
+                    _line_number_at(content, m_three.start()) if m_three else 1,
+                    "CWV",
+                    "THREE_NO_DISPOSE",
+                    "ERROR",
+                    "Recursos Three.js instanciados sem rotina .dispose() no módulo (vazamento de VRAM).",
+                    "Chamar .dispose() em geometrias, materiais, texturas e WebGLRenderer no cleanup.",
+                )
+
+            if JS_MOTION_TRIGGER_RE.search(content) and not JS_REDUCED_GUARD_RE.search(content):
+                m_jm = JS_MOTION_TRIGGER_RE.search(content)
+                add(
+                    _line_number_at(content, m_jm.start()) if m_jm else 1,
+                    "MOTION",
+                    "MOTION_NO_REDUCED_GUARD_JS",
+                    "WARNING",
+                    "Animação imperativa JS/WebGL sem gsap.matchMedia ou prefers-reduced-motion.",
+                    "Proteger loops e tweens com gsap.matchMedia() ou checagem prefers-reduced-motion.",
+                )
+
+        if ext in JS_EXTENSIONS or ext in STYLE_EXTENSIONS:
+            for idx, line in enumerate(lines, start=1):
+                if LINEAR_EASE_RE.search(line):
+                    window = "\n".join(lines[max(0, idx - 2): min(len(lines), idx + 2)])
+                    if SPATIAL_PROP_RE.search(window) and not SCRUB_OR_LOOP_RE.search(window):
+                        add(
+                            idx,
+                            "MOTION",
+                            "MOTION_LINEAR_SPATIAL",
+                            "WARNING",
+                            "Curva linear aplicada a deslocamento espacial sem scrub ou loop contínuo.",
+                            "Substituir por cubic-bezier, power2.out, expo.out ou física spring.",
+                        )
 
         return violations
 

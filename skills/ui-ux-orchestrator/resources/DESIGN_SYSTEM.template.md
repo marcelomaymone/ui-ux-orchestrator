@@ -5,12 +5,46 @@ lang: pt-BR
 ste_mode: descriptive
 vertical_catalog_id: saas-b2b
 color_schemes: light-dark
-version: 2.0.0
+version: 3.0.0
+name: "Design System Dual-Spec"
+description: "Fonte única da verdade compatível com W3C DTCG e com o schema DESIGN.md da Sally."
+colors:
+  canvas: "#F8FAFC"
+  surface: "#FFFFFF"
+  elevated: "#F1F5F9"
+  text-primary: "#0F172A"
+  text-secondary: "#475569"
+  action-primary: "#1D4ED8"
+  action-primary-fg: "#FFFFFF"
+  status-danger: "#B91C1C"
+  status-success: "#15803D"
+  border-focus: "#2563EB"
+typography:
+  display: "Plus Jakarta Sans"
+  body: "Inter"
+  mono: "JetBrains Mono"
+rounded:
+  control: "6px"
+  card: "12px"
+  dialog: "16px"
+spacing:
+  unit: "4px"
+  compact: "28px"
+  comfortable: "36px"
+  spacious: "44px"
+components:
+  button-primary:
+    background: "{colors.action-primary}"
+    color: "{colors.action-primary-fg}"
+    radius: "{rounded.control}"
+  surface-card:
+    background: "{colors.surface}"
+    radius: "{rounded.card}"
 ---
 
 # Design System — Fonte Única da Verdade (`DESIGN_SYSTEM.md`)
 
-> Documento canônico que governa tokens W3C DTCG, componentes, navegação, estados e acessibilidade. Valide alterações com `ste_linter.py --phase ux-ui --strict`.
+> Documento canônico Dual-Spec que unifica tokens W3C DTCG e o contrato `DESIGN.md` da Sally. Valide alterações com `ste_linter.py --phase ux-ui --strict`.
 
 ## 1. Perfil de Superfície e Direção Estética
 

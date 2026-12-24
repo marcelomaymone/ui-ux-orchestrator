@@ -5,7 +5,7 @@
 
 ## 1. Objetivo da Governança Determinística
 
-Refatorar código por requisitos vagos consome de `5x` a `10x` mais tokens do que validar contratos pré-código. A metodologia STE combinada aos 3 scripts stdlib garante:
+Refatorar código por requisitos vagos consome de `5x` a `10x` mais tokens do que validar contratos pré-código. A metodologia STE combinada aos 5 scripts stdlib garante:
 
 - **Zero Ambiguidade:** bloqueia adjetivos sem métrica, voz passiva sem ator, passos com múltiplos verbos e conectores `/` ambíguos.
 - **Zero Omissão:** exige os 9 estados de UI, tipos concretos e valor padrão explícito em todo item opcional.
@@ -13,13 +13,15 @@ Refatorar código por requisitos vagos consome de `5x` a `10x` mais tokens do qu
 
 ---
 
-## 2. Matriz dos 3 Scripts Stdlib (Python 3.10+ sem `pip`)
+## 2. Matriz dos 5 Scripts Stdlib (Python 3.10+ sem `pip`)
 
 | Script | Momento de Execução | Entrada Auditada | Saída e Critério de Bloqueio |
 | :--- | :--- | :--- | :--- |
-| [`design_catalog.py`](../scripts/design_catalog.py) | Bootstrap Tier 3 ou modo `tokens` | Consulta por domínio e arquétipo | Sugere vertical WCAG 2.2 AA (`>= 4.5:1`) e exporta tokens W3C DTCG ou CSS. |
-| [`ste_linter.py`](../scripts/ste_linter.py) | Pós-escrita de `UX_PLAN.md`, `DESIGN_SYSTEM.md` ou `UI_SPEC.md` | Apenas artefatos Markdown pré-código | Retorna `PASSED` (`exit 0`) ou bloqueia avanço (`exit 1`). Ignora código-fonte. |
-| [`ui_code_gate.py`](../scripts/ui_code_gate.py) | Gate 6 pós-código, modo `refine` e modo `audit` | `.html`, `.tsx`, `.jsx`, `.ts`, `.js`, `.vue`, `.svelte`, `.css`, `.scss` | Audita STRIDE, WCAG 2.2, CWV, Motion, DTCG e SOLID (`exit 0` exigido). |
+| [`orchestrator_manifest.py`](../scripts/orchestrator_manifest.py) | Ativação, ondas e encerramento | Workspace, tarefas e gates | Detecta BMAD vs. Standalone, bloqueia colisões paralelas e gera `EXECUTIVE_SUMMARY.md`. |
+| [`design_catalog.py`](../scripts/design_catalog.py) | Bootstrap Tier 3 ou modo `tokens` | Consulta por domínio e arquétipo | Sugere vertical WCAG 2.2 AA (`>= 4.5:1`) e exporta DTCG, CSS ou `DESIGN_SYSTEM.md` Dual-Spec. |
+| [`ste_linter.py`](../scripts/ste_linter.py) | Pós-escrita de `UX_PLAN.md`, `DESIGN_SYSTEM.md`, `UI_SPEC.md` ou `EXECUTIVE_SUMMARY.md` | Apenas artefatos Markdown pré-código | Retorna `PASSED` (`exit 0`) ou bloqueia avanço (`exit 1`). Ignora código-fonte. |
+| [`threejs_forge.py`](../scripts/threejs_forge.py) | Fluxos 3D procedurais e WebGL | Imagem de referência ou `sculpt.json` | Valida 8 estágios e emite factory TypeScript `THREE.Group` com `.dispose()`. |
+| [`ui_code_gate.py`](../scripts/ui_code_gate.py) | Gate 6 pós-código, modo `refine` e modo `audit` | `.html`, `.tsx`, `.jsx`, `.ts`, `.js`, `.vue`, `.svelte`, `.css`, `.scss` | Audita STRIDE, WCAG 2.2, CWV, Motion, GSAP, Three.js, DTCG e SOLID (`exit 0` exigido). |
 
 ### Códigos de Saída Padronizados
 
