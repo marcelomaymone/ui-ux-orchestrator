@@ -13,6 +13,7 @@ import argparse
 import json
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -30,26 +31,38 @@ STYLE_EXTENSIONS: frozenset[str] = frozenset({".css", ".scss"})
 IGNORED_DIRS: frozenset[str] = frozenset({
     ".git", "node_modules", "dist", "build", ".next", ".venv", "venv", "__pycache__", "coverage",
 })
-TOKEN_FILE_MARKERS: tuple[str, ...] = (
-    "token", "theme", "palette", "variables", "tailwind.config", "dtcg",
+TOKEN_FILE_RE = re.compile(
+    r"(?:^|[^a-z0-9])(?:tokens?|theme|palette|variables|tailwind\.config|dtcg)(?:$|[^a-z0-9])",
+    re.IGNORECASE,
 )
+EXCLUDED_INPUT_TYPES: frozenset[str] = frozenset({
+    "hidden", "submit", "button", "reset", "image",
+})
 
 # Diretiva auditável: ui-gate-ignore: RULE_ID -- justificativa obrigatória
 IGNORE_DIRECTIVE_RE = re.compile(
     r"ui-gate-ignore:\s*([A-Z0-9_,\s]+?)\s*--\s*(.+)$"
 )
 
-# Padrões STRIDE
-XSS_SINK_RE = re.compile(
-    r"(?:\bdangerouslySetInnerHTML\b|\.\s*(?:innerHTML|outerHTML)\s*=|\bdocument\.write\s*\(|\bv-html\s*=|\{@html\b|\beval\s*\(|\bnew\s+Function\s*\()"
+# Padrões STRIDE (Sinks de execução separados de sinks HTML)
+CODE_EXEC_SINK_RE = re.compile(
+    r"(?:\beval\s*\(|\bnew\s+Function\s*\(|\bdocument\.write\s*\(|\b(?:setTimeout|setInterval)\s*\(\s*['\"`])"
+)
+HTML_SINK_RE = re.compile(
+    r"(?:\bdangerouslySetInnerHTML\b|\.\s*(?:innerHTML|outerHTML)\s*=|\.\s*insertAdjacentHTML\s*\(|\.\s*createContextualFragment\s*\(|\bv-html\s*=|\{@html\b|\bsrcdoc\s*=)"
 )
 SANITIZER_RE = re.compile(r"\bDOMPurify\.sanitize\s*\(")
-TARGET_BLANK_TAG_RE = re.compile(r"<a\b[^>]*\btarget\s*=\s*['\"]_blank['\"][^>]*>", re.IGNORECASE | re.DOTALL)
+TARGET_BLANK_ATTR_RE = re.compile(r"\btarget\s*=\s*['\"]_blank['\"]", re.IGNORECASE)
 REL_NOOPENER_RE = re.compile(r"\brel\s*=\s*['\"][^'\"]*\b(?:noopener|noreferrer)\b", re.IGNORECASE)
-DANGEROUS_URL_RE = re.compile(r"\b(?:href|src|action)\s*=\s*['\"]?\s*javascript\s*:", re.IGNORECASE)
+DANGEROUS_URL_RE = re.compile(
+    r"\b(?:href|src|action|formaction)\s*=\s*['\"]?\s*(?:javascript\s*:|data\s*:\s*text/html|vbscript\s*:)",
+    re.IGNORECASE,
+)
 WILDCARD_POSTMESSAGE_RE = re.compile(r"\.postMessage\s*\([^,]+,\s*['\"]\*['\"]\s*\)")
+SENSITIVE_KEYWORDS_PATTERN = r"(?:token|secret|password|passwd|jwt|api[_-]?key|cpf|card|cvv)"
 SENSITIVE_STORAGE_RE = re.compile(
-    r"\b(?:localStorage|sessionStorage)\.setItem\s*\(\s*['\"][^'\"]*(?:token|secret|password|passwd|jwt|api[_-]?key|cpf|card|cvv)[^'\"]*['\"]",
+    rf"(?:\b(?:localStorage|sessionStorage)\.setItem\s*\(\s*['\"][^'\"]*{SENSITIVE_KEYWORDS_PATTERN}[^'\"]*['\"]"
+    rf"|\b(?:localStorage|sessionStorage)(?:\.[a-zA-Z0-9_$]*{SENSITIVE_KEYWORDS_PATTERN}[a-zA-Z0-9_$]*|\[\s*['\"][^'\"]*{SENSITIVE_KEYWORDS_PATTERN}[^'\"]*['\"]\s*\])\s*=)",
     re.IGNORECASE,
 )
 PUBLIC_SECRET_RE = re.compile(
@@ -57,25 +70,23 @@ PUBLIC_SECRET_RE = re.compile(
 )
 
 # Padrões WCAG 2.2 AA
-NON_SEMANTIC_CLICK_RE = re.compile(
-    r"<(?:div|span)\b([^>]*?\b(?:onClick|onclick|@click)\s*=[^>]*?)>",
-    re.DOTALL,
-)
+CLICK_ATTR_RE = re.compile(r"\b(?:onClick|onclick|@click)\s*=")
 A11Y_INTERACTIVE_ATTRS_RE = re.compile(r"\brole\s*=|\btabIndex\b|\btabindex\b")
 A11Y_KEY_HANDLER_RE = re.compile(r"\b(?:onKeyDown|onKeyUp|onkeydown|onkeyup|@keydown|@keyup)\b")
-OUTLINE_NONE_RE = re.compile(
-    r"(?:\boutline\s*:\s*(?:none|0)\b|\boutline-none\b)"
-)
+OUTLINE_NONE_RE = re.compile(r"(?:\boutline\s*:\s*(?:none|0)\b|\boutline-none\b)")
 FOCUS_VISIBLE_RE = re.compile(r"(?::focus-visible\b|\bfocus-visible:)")
-IMG_TAG_RE = re.compile(r"<img\b([^>]*?)>", re.IGNORECASE | re.DOTALL)
 ALT_ATTR_RE = re.compile(r"\balt\s*=", re.IGNORECASE)
 IMG_DIM_RE = re.compile(r"\b(?:width|height|aspect-ratio)\b|\baspect-", re.IGNORECASE)
-INPUT_TAG_RE = re.compile(
-    r"<input\b(?![^>]*\btype\s*=\s*['\"]hidden['\"])([^>]*?)>",
-    re.IGNORECASE | re.DOTALL,
-)
+INPUT_TYPE_ATTR_RE = re.compile(r"\btype\s*=\s*['\"]([a-zA-Z]+)['\"]", re.IGNORECASE)
 ARIA_LABEL_ATTR_RE = re.compile(r"\b(?:aria-label|aria-labelledby)\s*=", re.IGNORECASE)
+ACCESSIBLE_NAME_ATTR_RE = re.compile(r"\b(?:aria-label|aria-labelledby|title)\s*=", re.IGNORECASE)
 ID_ATTR_RE = re.compile(r"\bid\s*=\s*['\"]([^'\"]+)['\"]", re.IGNORECASE)
+META_VIEWPORT_NAME_RE = re.compile(r"\bname\s*=\s*['\"]viewport['\"]", re.IGNORECASE)
+META_CONTENT_RE = re.compile(r"\bcontent\s*=\s*['\"]([^'\"]+)['\"]", re.IGNORECASE)
+VIEWPORT_ZOOM_BLOCK_RE = re.compile(r"(?:user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0+)?\b)", re.IGNORECASE)
+ROLE_IMG_RE = re.compile(r"\brole\s*=\s*['\"]img['\"]", re.IGNORECASE)
+SVG_BLOCK_RE = re.compile(r"<svg\b[^>]*>.*?</svg>|<svg\b[^>]*/>", re.IGNORECASE | re.DOTALL)
+THREE_USAGE_RE = re.compile(r"(?:\bTHREE\.|@react-three/fiber|\bfrom\s+['\"]three['\"])")
 
 # Padrões Motion & DTCG
 LAYOUT_THRASH_RE = re.compile(
@@ -84,8 +95,13 @@ LAYOUT_THRASH_RE = re.compile(
 CSS_ANIMATION_TRIGGER_RE = re.compile(r"(?:@keyframes\b|\btransition\s*:|\banimation\s*:)")
 REDUCED_MOTION_RE = re.compile(r"prefers-reduced-motion\s*:\s*reduce")
 HEX_COLOR_RE = re.compile(r"(?<![A-Za-z0-9_&])#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\b")
+HEX_ANCHOR_CONTEXT_RE = re.compile(
+    r"(?:\b(?:href|to|id)\s*=\s*['\"]?#|\burl\(\s*['\"]?#)",
+    re.IGNORECASE,
+)
 
 # Padrões GSAP, Motion Choreography & Three.js
+GSAP_IMPORT_OR_REF_RE = re.compile(r"(?:\bimport\b[^\n]*\bgsap\b|\bfrom\s+['\"]gsap|\bgsap\.)")
 GSAP_CALL_RE = re.compile(r"\bgsap\.(?:to|from|fromTo|timeline|set)\s*\(")
 GSAP_CONTEXT_GUARD_RE = re.compile(r"\b(?:useGSAP|gsap\.context|gsap\.matchMedia)\b")
 GSAP_PLUGIN_USE_RE = re.compile(r"\b(?:ScrollTrigger|Flip|Draggable|ScrollSmoother|MotionPathPlugin)\b")
@@ -95,7 +111,9 @@ DISPOSE_CALL_RE = re.compile(r"\.dispose\s*\(")
 LINEAR_EASE_RE = re.compile(r"(?:ease\s*:\s*['\"](?:none|linear)['\"]|transition-timing-function\s*:\s*linear)")
 SPATIAL_PROP_RE = re.compile(r"\b(?:x|y|z|xPercent|yPercent|scale|translate[XYZ]?)\b")
 SCRUB_OR_LOOP_RE = re.compile(r"(?:\bscrub\b|repeat\s*:\s*-1)")
-JS_MOTION_TRIGGER_RE = re.compile(r"(?:\bgsap\.(?:to|from|fromTo|timeline)\s*\(|\brequestAnimationFrame\s*\(|\bsetAnimationLoop\s*\()")
+JS_MOTION_TRIGGER_RE = re.compile(
+    r"(?:\bgsap\.(?:to|from|fromTo|timeline)\s*\(|\brequestAnimationFrame\s*\(|\bsetAnimationLoop\s*\()"
+)
 JS_REDUCED_GUARD_RE = re.compile(r"(?:\bgsap\.matchMedia\b|prefers-reduced-motion)")
 
 # Padrões SOLID & Anti-Omissão
@@ -106,6 +124,163 @@ TS_ANY_RE = re.compile(r"(?::\s*any\b|\bas\s+any\b|<\s*any\s*>)")
 INLINE_FETCH_JSX_RE = re.compile(
     r"\b(?:onClick|onSubmit|onChange)\s*=\s*\{[^}]*\b(?:fetch\s*\(|axios\.)"
 )
+
+
+def strip_comments_preserve_lines(content: str) -> str:
+    """Mascara comentários //, /* */ e <!-- --> com espaços preservando todas as quebras de linha."""
+    n = len(content)
+    out: list[str] = []
+    i = 0
+    in_quote: str | None = None
+    while i < n:
+        ch = content[i]
+        nxt = content[i + 1] if i + 1 < n else ""
+
+        if in_quote is not None:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(content[i + 1])
+                i += 2
+                continue
+            if ch == in_quote:
+                in_quote = None
+            i += 1
+            continue
+
+        if ch in ("'", '"', "`"):
+            in_quote = ch
+            out.append(ch)
+            i += 1
+            continue
+
+        if ch == "/" and nxt == "/":
+            while i < n and content[i] != "\n":
+                out.append(" ")
+                i += 1
+            continue
+
+        if ch == "/" and nxt == "*":
+            out.append(" ")
+            out.append(" ")
+            i += 2
+            while i < n:
+                if content[i] == "*" and i + 1 < n and content[i + 1] == "/":
+                    out.append(" ")
+                    out.append(" ")
+                    i += 2
+                    break
+                out.append("\n" if content[i] == "\n" else " ")
+                i += 1
+            continue
+
+        if content[i:i + 4] == "<!--":
+            out.extend("    ")
+            i += 4
+            while i < n:
+                if content[i:i + 3] == "-->":
+                    out.extend("   ")
+                    i += 3
+                    break
+                out.append("\n" if content[i] == "\n" else " ")
+                i += 1
+            continue
+
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _scan_opening_tag_end(content: str, start: int) -> int | None:
+    """Encontra o '>' de fechamento de uma tag respeitando strings e chaves JSX {}."""
+    n = len(content)
+    i = start
+    in_quote: str | None = None
+    brace_depth = 0
+    while i < n:
+        ch = content[i]
+        if in_quote is not None:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == in_quote:
+                in_quote = None
+            i += 1
+            continue
+        if ch in ("'", '"', "`"):
+            in_quote = ch
+            i += 1
+            continue
+        if ch == "{":
+            brace_depth += 1
+            i += 1
+            continue
+        if ch == "}":
+            if brace_depth > 0:
+                brace_depth -= 1
+            i += 1
+            continue
+        if ch == ">" and brace_depth == 0:
+            return i
+        i += 1
+    return None
+
+
+def iter_balanced_tags(content: str, tag_names: frozenset[str]) -> Iterator[tuple[int, str, str]]:
+    """Percorre tags HTML/JSX de abertura respeitando strings e profundidade de chaves {}."""
+    lowered = {t.lower() for t in tag_names}
+    tag_start_re = re.compile(r"<([a-zA-Z][a-zA-Z0-9-]*)(?=[\s/>])")
+    pos = 0
+    while True:
+        match = tag_start_re.search(content, pos)
+        if match is None:
+            break
+        tag_name = match.group(1)
+        tag_low = tag_name.lower()
+        name_end = match.end(1)
+        if tag_low not in lowered:
+            pos = name_end
+            continue
+        close_idx = _scan_opening_tag_end(content, name_end)
+        if close_idx is None:
+            break
+        raw_attrs = content[name_end:close_idx]
+        if raw_attrs.endswith("/"):
+            raw_attrs = raw_attrs[:-1]
+        yield match.start(), tag_low, raw_attrs
+        pos = close_idx + 1
+
+
+def _find_inner_content(content: str, tag_start: int, tag_name: str) -> tuple[bool, str]:
+    """Retorna (self_closing, inner_content) para a tag iniciada em tag_start."""
+    close_open = _scan_opening_tag_end(content, tag_start + 1 + len(tag_name))
+    if close_open is None:
+        return True, ""
+    opening_slice = content[tag_start:close_open + 1]
+    if opening_slice.rstrip().endswith("/>"):
+        return True, ""
+    end_tag_re = re.compile(rf"</\s*{re.escape(tag_name)}\s*>", re.IGNORECASE)
+    end_match = end_tag_re.search(content, close_open + 1)
+    if end_match is None:
+        return False, ""
+    return False, content[close_open + 1:end_match.start()]
+
+
+def _mask_svg_blocks_preserve_lines(content: str) -> str:
+    """Mascara blocos <svg>...</svg> inteiros preservando quebras de linha."""
+    def _repl(match: re.Match[str]) -> str:
+        return "".join("\n" if c == "\n" else " " for c in match.group(0))
+
+    return SVG_BLOCK_RE.sub(_repl, content)
+
+
+def _has_non_anchor_hex(line: str) -> re.Match[str] | None:
+    """Retorna o primeiro match #HEX que não seja âncora/id/url(#...)."""
+    for m in HEX_COLOR_RE.finditer(line):
+        prefix = line[max(0, m.start() - 20): m.start() + 1]
+        if HEX_ANCHOR_CONTEXT_RE.search(prefix):
+            continue
+        return m
+    return None
 
 
 def validate_report_path(report_path: Path, allow_outside_cwd: bool = False) -> Path:
@@ -130,11 +305,15 @@ def validate_report_path(report_path: Path, allow_outside_cwd: bool = False) -> 
 
 
 def collect_target_files(target: Path) -> list[Path]:
-    """Coleta recursivamente arquivos de UI elegíveis ignorando pastas de build/dependências."""
+    """Coleta recursivamente arquivos de UI elegíveis ignorando pastas de build e symlinks."""
     if target.is_file():
+        if target.is_symlink():
+            return []
         return [target] if target.suffix.lower() in SUPPORTED_EXTENSIONS else []
     collected: list[Path] = []
     for path in sorted(target.rglob("*")):
+        if path.is_symlink():
+            continue
         if not path.is_file():
             continue
         if any(part in IGNORED_DIRS for part in path.parts):
@@ -165,22 +344,27 @@ def _extract_ignored_rules_for_line(lines: list[str], line_no: int) -> set[str]:
 
 
 def _is_token_definition_file(file_path: Path) -> bool:
-    stem_low = file_path.name.lower()
-    return any(marker in stem_low for marker in TOKEN_FILE_MARKERS)
+    return bool(TOKEN_FILE_RE.search(file_path.name))
 
 
 class UICodeGate:
     """Motor estático determinístico de auditoria de código UI (STRIDE + WCAG 2.2 + CWV/DTCG + SOLID)."""
 
-    def audit_file(self, file_path: Path) -> list[dict[str, Any]]:
+    def audit_file(
+        self,
+        file_path: Path,
+        has_global_reduced_motion: bool = False,
+    ) -> list[dict[str, Any]]:
         content = file_path.read_text(encoding="utf-8", errors="replace")
-        lines = content.splitlines()
+        raw_lines = content.splitlines()
+        clean_content = strip_comments_preserve_lines(content)
+        clean_lines = clean_content.splitlines()
         ext = file_path.suffix.lower()
         rel_str = file_path.as_posix()
         violations: list[dict[str, Any]] = []
 
         def add(line_no: int, domain: str, rule: str, severity: str, message: str, fix: str) -> None:
-            if rule in _extract_ignored_rules_for_line(lines, line_no):
+            if rule in _extract_ignored_rules_for_line(raw_lines, line_no):
                 return
             violations.append({
                 "file": rel_str,
@@ -192,17 +376,38 @@ class UICodeGate:
                 "suggestion": fix,
             })
 
-        # 1. STRIDE checks across code & markup
-        for idx, line in enumerate(lines, start=1):
-            if XSS_SINK_RE.search(line):
-                window = "\n".join(lines[max(0, idx - 2): min(len(lines), idx + 1)])
+        # 0. TODO/FIXME check uses ORIGINAL content
+        for idx, raw_line in enumerate(raw_lines, start=1):
+            if TODO_OMISSION_RE.search(raw_line):
+                add(
+                    idx,
+                    "SOLID",
+                    "CODE_OMISSION_TODO",
+                    "ERROR",
+                    "Marcador de omissão (TODO/FIXME/WIP) deixado no código de interface.",
+                    "Implementar o comportamento completo especificado em UI_SPEC.md antes da entrega.",
+                )
+
+        # 1. STRIDE, SOLID, Motion & Focus checks on comment-masked lines
+        for idx, line in enumerate(clean_lines, start=1):
+            if CODE_EXEC_SINK_RE.search(line):
+                add(
+                    idx,
+                    "STRIDE",
+                    "STRIDE_CODE_EXEC",
+                    "ERROR",
+                    "Execução dinâmica de código (eval/Function/document.write/timer string) bloqueada.",
+                    "Remover execução dinâmica de strings e usar lógica declarativa tipada.",
+                )
+            elif HTML_SINK_RE.search(line):
+                window = "\n".join(clean_lines[max(0, idx - 2): min(len(clean_lines), idx + 1)])
                 if not SANITIZER_RE.search(window):
                     add(
                         idx,
                         "STRIDE",
                         "STRIDE_XSS_SINK",
                         "ERROR",
-                        "Injeção dinâmica de HTML ou código executável sem sanitização DOMPurify.",
+                        "Injeção dinâmica de HTML sem sanitização DOMPurify.",
                         "Renderizar texto puro escapado ou sanitizar previamente com DOMPurify.sanitize().",
                     )
             if DANGEROUS_URL_RE.search(line):
@@ -211,7 +416,7 @@ class UICodeGate:
                     "STRIDE",
                     "STRIDE_DANGEROUS_URL",
                     "ERROR",
-                    "Protocolo executável 'javascript:' detectado em atributo de navegação.",
+                    "Protocolo executável (javascript:/data:text/html/vbscript:) detectado em atributo de URL.",
                     "Usar <button type='button'> para ações ou validar URLs permitindo apenas https:/mailto:/tel:.",
                 )
             if WILDCARD_POSTMESSAGE_RE.search(line):
@@ -241,15 +446,6 @@ class UICodeGate:
                     "Variável pública de bundle cliente referencia segredo ou chave privada.",
                     "Mover segredo para o backend; nunca expor chaves privadas em NEXT_PUBLIC_*/VITE_*.",
                 )
-            if TODO_OMISSION_RE.search(line):
-                add(
-                    idx,
-                    "SOLID",
-                    "CODE_OMISSION_TODO",
-                    "ERROR",
-                    "Marcador de omissão (TODO/FIXME/WIP) deixado no código de interface.",
-                    "Implementar o comportamento completo especificado em UI_SPEC.md antes da entrega.",
-                )
             if ext in {".ts", ".tsx"} and TS_ANY_RE.search(line):
                 add(
                     idx,
@@ -269,7 +465,7 @@ class UICodeGate:
                     "Animar exclusivamente transform, opacity ou clip-path com curva cubic-bezier explícita.",
                 )
             if OUTLINE_NONE_RE.search(line):
-                window = "\n".join(lines[max(0, idx - 2): min(len(lines), idx + 3)])
+                window = "\n".join(clean_lines[max(0, idx - 2): min(len(clean_lines), idx + 3)])
                 if not FOCUS_VISIBLE_RE.search(window):
                     add(
                         idx,
@@ -280,12 +476,12 @@ class UICodeGate:
                         "Preservar foco nativo ou definir anel ':focus-visible' >= 2px com contraste >= 3.0:1.",
                     )
 
-        # 2. Multi-line Markup checks (HTML / JSX / TSX / Vue / Svelte)
+        # 2. Multi-line Markup checks with balanced tag scanner
         if ext in MARKUP_EXTENSIONS:
-            for m in TARGET_BLANK_TAG_RE.finditer(content):
-                if not REL_NOOPENER_RE.search(m.group(0)):
+            for start, _tag, attrs in iter_balanced_tags(clean_content, frozenset({"a"})):
+                if TARGET_BLANK_ATTR_RE.search(attrs) and not REL_NOOPENER_RE.search(attrs):
                     add(
-                        _line_number_at(content, m.start()),
+                        _line_number_at(clean_content, start),
                         "STRIDE",
                         "STRIDE_TABNABBING",
                         "ERROR",
@@ -293,21 +489,20 @@ class UICodeGate:
                         "Adicionar rel='noopener noreferrer' ao elemento <a>.",
                     )
 
-            for m in NON_SEMANTIC_CLICK_RE.finditer(content):
-                attrs = m.group(1)
-                if not (A11Y_INTERACTIVE_ATTRS_RE.search(attrs) and A11Y_KEY_HANDLER_RE.search(attrs)):
-                    add(
-                        _line_number_at(content, m.start()),
-                        "WCAG",
-                        "A11Y_NON_SEMANTIC_CLICK",
-                        "ERROR",
-                        "Elemento não semântico (<div> ou <span>) com evento de clique sem suporte nativo a teclado.",
-                        "Substituir por <button type='button'> ou <a href='...'>.",
-                    )
+            for start, _tag, attrs in iter_balanced_tags(clean_content, frozenset({"div", "span"})):
+                if CLICK_ATTR_RE.search(attrs):
+                    if not (A11Y_INTERACTIVE_ATTRS_RE.search(attrs) and A11Y_KEY_HANDLER_RE.search(attrs)):
+                        add(
+                            _line_number_at(clean_content, start),
+                            "WCAG",
+                            "A11Y_NON_SEMANTIC_CLICK",
+                            "ERROR",
+                            "Elemento não semântico (<div> ou <span>) com evento de clique sem suporte nativo a teclado.",
+                            "Substituir por <button type='button'> ou <a href='...'>.",
+                        )
 
-            for m in IMG_TAG_RE.finditer(content):
-                attrs = m.group(1)
-                ln = _line_number_at(content, m.start())
+            for start, _tag, attrs in iter_balanced_tags(clean_content, frozenset({"img"})):
+                ln = _line_number_at(clean_content, start)
                 if not ALT_ATTR_RE.search(attrs):
                     add(
                         ln,
@@ -327,21 +522,22 @@ class UICodeGate:
                         "Definir width e height ou classe/estilo aspect-ratio fixo.",
                     )
 
-            has_Wrapping_label = "<label" in content.lower()
+            has_wrapping_label = "<label" in clean_content.lower()
             bound_fors = set(
-                re.findall(r"\b(?:for|htmlFor)\s*=\s*['\"]([^'\"]+)['\"]", content)
+                re.findall(r"\b(?:for|htmlFor)\s*=\s*['\"]([^'\"]+)['\"]", clean_content)
             )
-            for m in INPUT_TAG_RE.finditer(content):
-                attrs = m.group(1)
+            for start, _tag, attrs in iter_balanced_tags(clean_content, frozenset({"input"})):
+                type_match = INPUT_TYPE_ATTR_RE.search(attrs)
+                if type_match and type_match.group(1).lower() in EXCLUDED_INPUT_TYPES:
+                    continue
                 if ARIA_LABEL_ATTR_RE.search(attrs):
                     continue
                 id_match = ID_ATTR_RE.search(attrs)
                 if id_match and id_match.group(1) in bound_fors:
                     continue
-                # Verificar se está diretamente envolvido por <label> nas 3 linhas anteriores
-                ln = _line_number_at(content, m.start())
-                prev_chunk = "\n".join(lines[max(0, ln - 4): ln]).lower()
-                if has_Wrapping_label and "<label" in prev_chunk and "</label>" not in prev_chunk:
+                ln = _line_number_at(clean_content, start)
+                prev_chunk = "\n".join(clean_lines[max(0, ln - 4): ln]).lower()
+                if has_wrapping_label and "<label" in prev_chunk and "</label>" not in prev_chunk:
                     continue
                 add(
                     ln,
@@ -352,9 +548,61 @@ class UICodeGate:
                     "Associar um <label> visível permanente acima do campo.",
                 )
 
-            for m in INLINE_FETCH_JSX_RE.finditer(content):
+            # Viewport zoom lock (WCAG 1.4.4)
+            for start, _tag, attrs in iter_balanced_tags(clean_content, frozenset({"meta"})):
+                if META_VIEWPORT_NAME_RE.search(attrs):
+                    content_match = META_CONTENT_RE.search(attrs)
+                    if content_match and VIEWPORT_ZOOM_BLOCK_RE.search(content_match.group(1)):
+                        add(
+                            _line_number_at(clean_content, start),
+                            "WCAG",
+                            "A11Y_VIEWPORT_ZOOM_BLOCKED",
+                            "ERROR",
+                            "Meta viewport bloqueia zoom do usuário (user-scalable=no ou maximum-scale=1).",
+                            "Remover user-scalable=no e maximum-scale=1 para cumprir WCAG 2.2 AA (1.4.4).",
+                        )
+
+            # Icon-only <button> or <a> without accessible name
+            for start, tag_name, attrs in iter_balanced_tags(clean_content, frozenset({"button", "a"})):
+                if ACCESSIBLE_NAME_ATTR_RE.search(attrs):
+                    continue
+                self_closing, inner = _find_inner_content(clean_content, start, tag_name)
+                if self_closing or not inner:
+                    continue
+                if not SVG_BLOCK_RE.search(inner):
+                    continue
+                stripped = SVG_BLOCK_RE.sub("", inner)
+                stripped = re.sub(r"<[^>]+>", "", stripped).strip()
+                if not stripped:
+                    add(
+                        _line_number_at(clean_content, start),
+                        "WCAG",
+                        "A11Y_ICON_BUTTON_NO_NAME",
+                        "ERROR",
+                        f"Elemento <{tag_name}> contém apenas ícone SVG sem aria-label, aria-labelledby ou title.",
+                        "Adicionar aria-label descritivo ou texto visível/sr-only dentro do controle.",
+                    )
+
+            # <canvas> fallback when Three.js is used
+            if THREE_USAGE_RE.search(clean_content):
+                for start, tag_name, attrs in iter_balanced_tags(clean_content, frozenset({"canvas"})):
+                    if ARIA_LABEL_ATTR_RE.search(attrs) or ROLE_IMG_RE.search(attrs):
+                        continue
+                    self_closing, inner = _find_inner_content(clean_content, start, tag_name)
+                    text_fallback = "" if self_closing else re.sub(r"<[^>]+>", "", inner).strip()
+                    if not text_fallback:
+                        add(
+                            _line_number_at(clean_content, start),
+                            "WCAG",
+                            "A11Y_CANVAS_NO_FALLBACK",
+                            "WARNING",
+                            "Elemento <canvas> com Three.js sem aria-label, role='img' ou fallback textual.",
+                            "Adicionar aria-label/role='img' no <canvas> ou descrição fallback interna.",
+                        )
+
+            for m in INLINE_FETCH_JSX_RE.finditer(clean_content):
                 add(
-                    _line_number_at(content, m.start()),
+                    _line_number_at(clean_content, m.start()),
                     "SOLID",
                     "SOLID_INLINE_FETCH_JSX",
                     "WARNING",
@@ -362,12 +610,13 @@ class UICodeGate:
                     "Extrair transporte para Gateway/Service injetado ou Headless Hook com AbortController.",
                 )
 
-        # 3. DTCG hardcoded hex check in component markup (excluding token/theme files & SVG defs)
-        if ext in MARKUP_EXTENSIONS and not _is_token_definition_file(file_path):
-            for idx, line in enumerate(lines, start=1):
-                if "<svg" in line or "stroke=" in line or "fill=" in line or "stop-color" in line:
+        # 3. DTCG hardcoded hex check in markup and non-token stylesheets
+        if (ext in MARKUP_EXTENSIONS or ext in STYLE_EXTENSIONS) and not _is_token_definition_file(file_path):
+            dtcg_content = _mask_svg_blocks_preserve_lines(clean_content) if ext in MARKUP_EXTENSIONS else clean_content
+            for idx, line in enumerate(dtcg_content.splitlines(), start=1):
+                if ext in MARKUP_EXTENSIONS and ("stroke=" in line or "fill=" in line or "stop-color" in line):
                     continue
-                hex_match = HEX_COLOR_RE.search(line)
+                hex_match = _has_non_anchor_hex(line)
                 if hex_match:
                     add(
                         idx,
@@ -378,9 +627,9 @@ class UICodeGate:
                         "Consumir variável CSS semântica de DESIGN_SYSTEM.md (ex.: var(--bg-surface)).",
                     )
 
-        # 4. Stylesheet reduced-motion check
-        if ext in STYLE_EXTENSIONS and CSS_ANIMATION_TRIGGER_RE.search(content):
-            if not REDUCED_MOTION_RE.search(content):
+        # 4. Stylesheet reduced-motion check (respects global @media across audited stylesheets)
+        if ext in STYLE_EXTENSIONS and CSS_ANIMATION_TRIGGER_RE.search(clean_content):
+            if not REDUCED_MOTION_RE.search(clean_content) and not has_global_reduced_motion:
                 add(
                     1,
                     "MOTION",
@@ -392,10 +641,11 @@ class UICodeGate:
 
         # 5. GSAP, Motion Choreography & Three.js checks
         if ext in JS_EXTENSIONS:
-            if ext in REACT_EXTENSIONS and GSAP_CALL_RE.search(content) and not GSAP_CONTEXT_GUARD_RE.search(content):
-                m_gsap = GSAP_CALL_RE.search(content)
+            uses_gsap = bool(GSAP_IMPORT_OR_REF_RE.search(clean_content))
+            if ext in REACT_EXTENSIONS and GSAP_CALL_RE.search(clean_content) and not GSAP_CONTEXT_GUARD_RE.search(clean_content):
+                m_gsap = GSAP_CALL_RE.search(clean_content)
                 add(
-                    _line_number_at(content, m_gsap.start()) if m_gsap else 1,
+                    _line_number_at(clean_content, m_gsap.start()) if m_gsap else 1,
                     "MOTION",
                     "GSAP_REACT_NO_CONTEXT",
                     "ERROR",
@@ -403,10 +653,10 @@ class UICodeGate:
                     "Encapsular animações React em useGSAP(() => { ... }, { scope }) para limpeza segura.",
                 )
 
-            if GSAP_PLUGIN_USE_RE.search(content) and not GSAP_REGISTER_PLUGIN_RE.search(content):
-                m_plugin = GSAP_PLUGIN_USE_RE.search(content)
+            if uses_gsap and GSAP_PLUGIN_USE_RE.search(clean_content) and not GSAP_REGISTER_PLUGIN_RE.search(clean_content):
+                m_plugin = GSAP_PLUGIN_USE_RE.search(clean_content)
                 add(
-                    _line_number_at(content, m_plugin.start()) if m_plugin else 1,
+                    _line_number_at(clean_content, m_plugin.start()) if m_plugin else 1,
                     "MOTION",
                     "GSAP_MISSING_REGISTER_PLUGIN",
                     "ERROR",
@@ -414,10 +664,10 @@ class UICodeGate:
                     "Registrar plugins explicitamente com gsap.registerPlugin(...) antes do uso.",
                 )
 
-            if THREE_RESOURCE_RE.search(content) and not DISPOSE_CALL_RE.search(content):
-                m_three = THREE_RESOURCE_RE.search(content)
+            if THREE_RESOURCE_RE.search(clean_content) and not DISPOSE_CALL_RE.search(clean_content):
+                m_three = THREE_RESOURCE_RE.search(clean_content)
                 add(
-                    _line_number_at(content, m_three.start()) if m_three else 1,
+                    _line_number_at(clean_content, m_three.start()) if m_three else 1,
                     "CWV",
                     "THREE_NO_DISPOSE",
                     "ERROR",
@@ -425,21 +675,21 @@ class UICodeGate:
                     "Chamar .dispose() em geometrias, materiais, texturas e WebGLRenderer no cleanup.",
                 )
 
-            if JS_MOTION_TRIGGER_RE.search(content) and not JS_REDUCED_GUARD_RE.search(content):
-                m_jm = JS_MOTION_TRIGGER_RE.search(content)
+            if JS_MOTION_TRIGGER_RE.search(clean_content) and not JS_REDUCED_GUARD_RE.search(clean_content):
+                m_jm = JS_MOTION_TRIGGER_RE.search(clean_content)
                 add(
-                    _line_number_at(content, m_jm.start()) if m_jm else 1,
+                    _line_number_at(clean_content, m_jm.start()) if m_jm else 1,
                     "MOTION",
                     "MOTION_NO_REDUCED_GUARD_JS",
                     "WARNING",
-                    "Animação imperativa JS/WebGL sem gsap.matchMedia ou prefers-reduced-motion.",
+                    "Animação imperativa JS e WebGL sem gsap.matchMedia ou prefers-reduced-motion.",
                     "Proteger loops e tweens com gsap.matchMedia() ou checagem prefers-reduced-motion.",
                 )
 
         if ext in JS_EXTENSIONS or ext in STYLE_EXTENSIONS:
-            for idx, line in enumerate(lines, start=1):
+            for idx, line in enumerate(clean_lines, start=1):
                 if LINEAR_EASE_RE.search(line):
-                    window = "\n".join(lines[max(0, idx - 2): min(len(lines), idx + 2)])
+                    window = "\n".join(clean_lines[max(0, idx - 2): min(len(clean_lines), idx + 2)])
                     if SPATIAL_PROP_RE.search(window) and not SCRUB_OR_LOOP_RE.search(window):
                         add(
                             idx,
@@ -454,9 +704,21 @@ class UICodeGate:
 
     def audit_path(self, target: Path, strict: bool = False) -> dict[str, Any]:
         files = collect_target_files(target)
+        has_global_reduced_motion = False
+        for f in files:
+            if f.suffix.lower() in STYLE_EXTENSIONS:
+                style_clean = strip_comments_preserve_lines(
+                    f.read_text(encoding="utf-8", errors="replace")
+                )
+                if REDUCED_MOTION_RE.search(style_clean):
+                    has_global_reduced_motion = True
+                    break
+
         all_violations: list[dict[str, Any]] = []
         for f in files:
-            all_violations.extend(self.audit_file(f))
+            all_violations.extend(
+                self.audit_file(f, has_global_reduced_motion=has_global_reduced_motion)
+            )
 
         sev_rank = {"ERROR": 0, "WARNING": 1}
         all_violations.sort(key=lambda v: (sev_rank.get(v["severity"], 2), v["file"], v["line"], v["rule"]))

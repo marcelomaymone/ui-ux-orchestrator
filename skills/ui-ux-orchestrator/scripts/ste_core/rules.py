@@ -59,6 +59,7 @@ class STELinter:
         self.omission_patterns = PT_OMISSION_PATTERNS if base_lang == "pt-BR" else ENG_OMISSION_PATTERNS
         self._banned_lookup, self._banned_regex = self._build_banned_matcher()
         self._banned_pt_regex = self._build_banned_pt_matcher()
+        self._is_contractual_doc = False
 
     @staticmethod
     def _validate_config(mode: str, lang: str) -> None:
@@ -245,8 +246,18 @@ class STELinter:
                 )
         return violations
 
+    @staticmethod
+    def _is_contractual_file(file_path: str | None, phase: str | None) -> bool:
+        if phase in {"ux-ui", "architecture"}:
+            return True
+        if not file_path:
+            return True
+        upper_name = file_path.upper()
+        return any(marker in upper_name for marker in ("UI_SPEC", "DESIGN_SYSTEM", "UX_PLAN"))
+
     def _check_banned_synonyms(self, seg: LintSegment, lexical_text: str, effective_lang: str) -> list[dict[str, Any]]:
         violations: list[dict[str, Any]] = []
+        severity = "ERROR" if (self._is_contractual_doc or seg.context in {"step", "table"}) else "WARNING"
         if effective_lang == "pt-BR":
             if self._banned_pt_regex is None:
                 return []
@@ -260,7 +271,7 @@ class STELinter:
                         line=seg.line,
                         context=seg.context,
                         rule="BANNED_DICTIONARY_SYNONYM",
-                        severity="ERROR",
+                        severity=severity,
                         token=tok,
                         message=f"Termo não aprovado '{tok}' detectado. Utilize '{rep}'.",
                         suggestion=f"Substituir '{tok}' pelo termo canônico '{rep}'.",
@@ -281,7 +292,7 @@ class STELinter:
                     line=seg.line,
                     context=seg.context,
                     rule="BANNED_DICTIONARY_SYNONYM",
-                    severity="ERROR",
+                    severity=severity,
                     token=tok,
                     message=f"Unapproved term '{tok}' detected. Use '{rep}'.",
                     suggestion=f"Replace '{tok}' with approved term '{rep}'.",
@@ -326,6 +337,7 @@ class STELinter:
 
     def _check_passive_voice(self, seg: LintSegment, lexical_text: str, effective_lang: str) -> list[dict[str, Any]]:
         violations: list[dict[str, Any]] = []
+        severity = "ERROR" if (self._is_contractual_doc and seg.context in {"step", "table"}) else "WARNING"
         if effective_lang == "pt-BR":
             approved_pt = PT_APPROVED_ADJECTIVES | self.bundle.approved_adjectives_pt
             for m_pass in PT_PASSIVE_VOICE_RE.finditer(lexical_text):
@@ -337,7 +349,7 @@ class STELinter:
                         line=seg.line,
                         context=seg.context,
                         rule="PASSIVE_VOICE_SUSPECT",
-                        severity="WARNING",
+                        severity=severity,
                         token=phrase,
                         message=f"Voz passiva suspeita '{phrase}' detectada.",
                         suggestion="Reescrever a frase na voz ativa com ator explícito.",
@@ -354,7 +366,7 @@ class STELinter:
                     line=seg.line,
                     context=seg.context,
                     rule="PASSIVE_VOICE_SUSPECT",
-                    severity="WARNING",
+                    severity=severity,
                     token=phrase,
                     message=f"Passive voice suspect '{phrase}' detected.",
                     suggestion="Rewrite sentence in active voice with explicit actor.",
@@ -481,8 +493,14 @@ class STELinter:
         return violations
 
     @staticmethod
-    def _compute_verdict(errors: int, warnings: int, strict: bool) -> tuple[str, int]:
-        if errors > 0 or (strict and warnings > 0):
+    def _compute_verdict(
+        errors: int,
+        warnings: int,
+        strict: bool,
+        contractual_warnings: int | None = None,
+    ) -> tuple[str, int]:
+        strict_warnings = warnings if contractual_warnings is None else contractual_warnings
+        if errors > 0 or (strict and strict_warnings > 0):
             return "FAILED", 1
         if warnings > 0:
             return "WARNING", 2
@@ -523,6 +541,7 @@ class STELinter:
             }
 
         effective_lang = detect_language(text) if self.requested_lang == "auto" else self.requested_lang
+        self._is_contractual_doc = self._is_contractual_file(file_path, resolution.phase)
         clean_text = strip_frontmatter_and_code_blocks(text)
         segments, table_rows, table_type_issues = extract_segments(text)
 
@@ -548,8 +567,17 @@ class STELinter:
 
         errors = sum(1 for v in enriched_violations if v["severity"] == "ERROR")
         warnings = sum(1 for v in enriched_violations if v["severity"] == "WARNING")
+        contractual_warnings = (
+            warnings
+            if self._is_contractual_doc
+            else sum(
+                1
+                for v in enriched_violations
+                if v["severity"] == "WARNING" and v.get("context") in {"step", "table"}
+            )
+        )
         unknown_terms = self._collect_unknown_terms(clean_text, effective_lang)
-        status, exit_code = self._compute_verdict(errors, warnings, strict)
+        status, exit_code = self._compute_verdict(errors, warnings, strict, contractual_warnings=contractual_warnings)
 
         return {
             "status": status,

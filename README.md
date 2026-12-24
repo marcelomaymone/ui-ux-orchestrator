@@ -17,48 +17,66 @@ Repositório oficial da **`ui-ux-orchestrator`**, uma Skill modular, determinís
 ## Estrutura do Repositório
 
 ```text
-ux_ui_orquestradora/
+ui-ux-orchestrator/
 ├── .agents/
 │   └── skills.json                                       # Descoberta automática no Google Antigravity
+├── _bmad/
+│   └── custom/
+│       ├── config.toml                                   # Registro do design_system Dual-Spec no BMAD v7.3
+│       └── rules.toml                                    # Regras [[rules]] para PM, UX (Sally) e Arquiteto (Winston)
 ├── AGENTS.md                                             # Regras de engenharia, STE estrito e teto < 2k tokens
 ├── docs/
 │   └── research/
-│       ├── coletanea_skills_ui_ux.md                     # Dossiê comparativo das top 11 Skills de UI/UX
+│       ├── coletanea_skills_ui_ux.md                     # Dossiê comparativo das top 14 Skills de UI/UX
 │       └── roteiro-original-sop.md                       # Roteiro SOP original (7 Fases, 9 Estados, 7 Arquétipos)
 ├── skills/
 │   └── ui-ux-orchestrator/
 │       ├── SKILL.md                                      # Maestro (< 2.000 tokens, 4 Modos, 3 Tiers, 7 Gates)
+│       ├── bmod.toml                                     # Manifesto do módulo BMAD v7.3 (code = "uiux")
+│       ├── customize.toml                                # Fatos persistentes do workflow da Skill
+│       ├── help/
+│       │   └── routing.toml                              # Slot pós-PRD e rotas BMAD v7.3
 │       ├── dictionaries/
 │       │   ├── ste-official-lexicon.json                 # Léxico oficial ASD-STE100 Issue 9
 │       │   ├── ste-project-dictionary.json               # Dicionário base herdado do bmad-ste-enforcer
 │       │   └── ste-ui-ux-dictionary.json                 # Extensão modular bilíngue UI/UX, STRIDE e SOLID
 │       ├── scripts/                                      # Ferramentas determinísticas Python 3.10+ stdlib (<= 10 linhas stdout)
-│       │   ├── design_catalog.py                         # Busca de domínio, cálculo WCAG 2.2 e exportação W3C DTCG/CSS
+│       │   ├── orchestrator_manifest.py                  # Detecção BMAD/Standalone, ondas sem colisão e resumo executivo
+│       │   ├── design_catalog.py                         # Busca de domínio, cálculo WCAG 2.2 e exportação W3C DTCG/CSS/MD
 │       │   ├── ste_linter.py                             # Verificador pré-código ASD-STE100
-│       │   ├── ui_code_gate.py                           # Quality Gate estático pós-código (STRIDE, WCAG, CWV, DTCG, SOLID)
+│       │   ├── threejs_forge.py                          # Pipeline procedural 3D em 8 estágios com codegen TypeScript
+│       │   ├── ui_code_gate.py                           # Fast-gate estático pós-código (STRIDE, WCAG, CWV, GSAP, Three.js, DTCG, SOLID)
 │       │   └── ste_core/                                 # Núcleo modular do linter STE
 │       ├── resources/
 │       │   ├── ui-ux-catalog.json                        # 12 verticais curadas com tokens light/dark WCAG 2.2 AA
 │       │   ├── UX_PLAN.template.md                       # Template pré-código de planejamento (Tier 3)
-│       │   ├── DESIGN_SYSTEM.template.md                 # Fonte Única da Verdade (SSOT W3C DTCG)
+│       │   ├── DESIGN_SYSTEM.template.md                 # Fonte Única da Verdade (SSOT Dual-Spec W3C DTCG + DESIGN.md)
 │       │   └── UI_SPEC.template.md                       # Contrato híbrido YAML + 9 Estados + SOLID + STRIDE
 │       ├── references/                                   # Playbooks sob demanda 100% compatíveis com STE
-│       │   ├── ste-artifact-governance.md                # Governança dos 3 Tiers e 3 scripts stdlib
+│       │   ├── bmad-and-subagent-orchestration.md        # Orquestração Dual BMAD/Standalone e ondas depth=1
+│       │   ├── ste-artifact-governance.md                # Governança dos 3 Tiers e scripts stdlib
 │       │   ├── creative-direction.md                     # Perfil Expressivo, 5 verbos de refino e Anti-Slop
 │       │   ├── product-density-tokens.md                 # Perfil Denso, DTCG, shadcn/ui e 5 arquétipos utilitários
 │       │   ├── ux-heuristics-and-copy.md                 # 10 Heurísticas de Nielsen, Leis de UX, 9 Estados, IA e i18n
 │       │   ├── secure-coding-stride-solid.md             # Controles STRIDE, arquitetura SOLID e uniões discriminadas
 │       │   ├── motion-and-microinteractions.md           # Curvas GPU cubic-bezier, springs, review-animations e reduced-motion
+│       │   ├── gsap-and-motion-direction.md              # Direção de coreografia GSAP e ScrollTrigger
+│       │   ├── threejs-procedural-3d.md                  # Modelagem procedural Three.js e descarte de recursos GPU
 │       │   └── quality-gates-a11y.md                     # Gates A-D, revisão de diffs Git e Chrome DevTools MCP
 │       └── examples/
 │           ├── 01-expressive-editorial-ecommerce/        # End-to-End HTML5 + CSS Moderno Vanilla DTCG + JS SRP/DIP
-│           └── 02-dense-saas-financial-workspace/        # End-to-End React + TypeScript + Tailwind/shadcn + STRIDE/SOLID
+│           ├── 02-dense-saas-financial-workspace/        # End-to-End React + TypeScript + Tailwind/shadcn + STRIDE/SOLID
+│           └── 03-interactive-3d-gsap-showcase/          # End-to-End Vitrine 3D Procedural Three.js + GSAP
 └── tests/                                                # Suíte unittest stdlib completa
     ├── test_design_catalog.py
+    ├── test_orchestrator_manifest.py
     ├── test_skill_integrity.py
     ├── test_ste_linter_ui_ux.py
+    ├── test_threejs_forge.py
     └── test_ui_code_gate.py
 ```
+
+> **Nota sobre o slug do repositório remoto:** o identificador canônico da Skill e da documentação é `ui-ux-orchestrator`; o remoto GitHub atual permanece em `marcelomaymone/ui-ux-orquestrator`.
 
 ---
 
@@ -90,7 +108,7 @@ python3 -m unittest discover -s tests -v
 1. **Global no Google Antigravity (*Zero-Drift Symlink*):**
    ```bash
    mkdir -p ~/.gemini/config/skills
-   ln -sfn /Users/marcelo.maymone/Documents/ux_ui_orquestradora/skills/ui-ux-orchestrator \
+   ln -sfn "$(pwd)/skills/ui-ux-orchestrator" \
      ~/.gemini/config/skills/ui-ux-orchestrator
    ```
 2. **Por Workspace no Antigravity:** descoberta automática via `.agents/skills.json`.
