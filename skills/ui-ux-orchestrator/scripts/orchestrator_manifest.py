@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
 """
-Motor Determinístico de Orquestração Dual (BMAD v7.3 e Standalone) e Manifesto Vivo.
+Manifesto de orquestração ui-ux-orchestrator (BMAD ou standalone).
 
-Gerencia detecção de ambiente, ondas paralelas ou sequenciais (com bloqueio de colisão
-de arquivos), registro enxuto de retornos de subagentes (<= 15 linhas), travas de
-encerramento (planejamento e codificação), geração de EXECUTIVE_SUMMARY.md em
-ASD-STE100 estrito e instalação idempotente de hooks em `_bmad/custom/`.
+Gate PASSED exige evidência: --report <caminho> existente dentro do workspace,
+com SHA-256 gravado no manifesto. Closeout recusa zero tarefas/artefatos.
+100% Python 3.10+ stdlib. Saída de stdout <= 10 linhas.
 
-100% Python 3.10+ stdlib. Saída de stdout estritamente <= 10 linhas.
+Exit codes (unificados): 0=ok | 1=FAILED (colisão/closeout) | 2=WARNING (n/a)
+3=uso/IO | 4=SKIPPED (n/a; reservado ao STE).
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
+from datetime import datetime, timezone
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _version import BMAD_REQUIRED, VERSION  # noqa: E402
 
 DEFAULT_STATE_REL = "docs/ui-ux/reviews/orchestration-state.json"
 DEFAULT_SUMMARY_REL = "docs/ui-ux/EXECUTIVE_SUMMARY.md"
@@ -28,10 +33,10 @@ VALID_GATE_VALUES: frozenset[str] = frozenset({
     "PASSED", "FAILED", "PENDING", "NOT_APPLICABLE_STATIC",
 })
 
-BMAD_RULES_BLOCK_START = "# BEGIN ui-ux-orchestrator v3.1.0 hooks"
-BMAD_RULES_BLOCK_END = "# END ui-ux-orchestrator v3.1.0 hooks"
-BMAD_CONFIG_BLOCK_START = "# BEGIN ui-ux-orchestrator v3.1.0 config"
-BMAD_CONFIG_BLOCK_END = "# END ui-ux-orchestrator v3.1.0 config"
+BMAD_RULES_BLOCK_START = f"# BEGIN ui-ux-orchestrator v{VERSION} hooks"
+BMAD_RULES_BLOCK_END = f"# END ui-ux-orchestrator v{VERSION} hooks"
+BMAD_CONFIG_BLOCK_START = f"# BEGIN ui-ux-orchestrator v{VERSION} config"
+BMAD_CONFIG_BLOCK_END = f"# END ui-ux-orchestrator v{VERSION} config"
 
 
 def _utc_now() -> str:
@@ -106,10 +111,17 @@ def _normalize_target_files(raw: list[str]) -> list[str]:
     items: list[str] = []
     for entry in raw:
         for part in entry.split(","):
-            cleaned = part.strip().replace("\\", "/").lstrip("./")
-            if cleaned and cleaned not in items:
+            cleaned = part.strip().replace("\\", "/")
+            if cleaned:
+                cleaned = os.path.normpath(cleaned).replace(os.sep, "/")
+            if cleaned and cleaned != "." and cleaned not in items:
                 items.append(cleaned)
     return items
+
+
+def _collision_key(path: str) -> str:
+    """Chave de colisão: normpath + casefold (./src/A.tsx == src/sub/../a.tsx)."""
+    return os.path.normpath(path.replace("\\", "/")).casefold()
 
 
 def _check_parallel_collisions(tasks: list[dict[str, Any]]) -> list[str]:
@@ -118,10 +130,11 @@ def _check_parallel_collisions(tasks: list[dict[str, Any]]) -> list[str]:
     for task in tasks:
         tid = task["id"]
         for path in task.get("target_files", []):
-            if path in seen and seen[path] != tid:
-                collisions.append(f"{path} ({seen[path]} vs {tid})")
+            key = _collision_key(path)
+            if key in seen and seen[key] != tid:
+                collisions.append(f"{path} ({seen[key]} vs {tid})")
             else:
-                seen[path] = tid
+                seen[key] = tid
     return collisions
 
 
@@ -146,7 +159,7 @@ def _render_ste_summary(state: dict[str, Any]) -> str:
         "ste_mode: descriptive",
         f"orchestration_case: {env_case}",
         f"orchestration_status: {status}",
-        "version: 3.0.0",
+        f"version: {VERSION}",
         "---",
         "",
         f"# Resumo Executivo de Orquestração (`{state.get('feature', 'interface')}`)",
@@ -164,6 +177,15 @@ def _render_ste_summary(state: dict[str, Any]) -> str:
         f"| **UI Code Gate** | `{gates.get('ui_code_gate', 'PENDING')}` | Auditoria estática de código, GSAP e WebGL. |",
         f"| **Testes do Projeto** | `{gates.get('project_tests', 'PENDING')}` | Suíte unitária ou E2E validada antes do fechamento. |",
         "",
+        "Evidência dos gates PASSED (relatório e SHA-256 registrados no manifesto):",
+        *(
+            [
+                f"- `{name}`: `{ev.get('report', 'sem evidência')}` sha256 `{str(ev.get('sha256', ''))[:16]}...`"
+                for name, ev in sorted(state.get("gate_evidence", {}).items())
+            ]
+            or ["- nenhum gate PASSED com evidência registrada."]
+        ),
+        "",
         "## 2. Destino e Handoff",
         "",
     ]
@@ -179,7 +201,7 @@ def _render_ste_summary(state: dict[str, Any]) -> str:
 
     lines.extend([
         "",
-        "## 3. Ondas e Tarefas Executadas",
+        "## 3. Objetivos, Marcos e Ondas Executadas",
         "",
         "| Onda | Modo | Tarefa | Status |",
         "| :--- | :---: | :--- | :---: |",
@@ -204,6 +226,12 @@ def _render_ste_summary(state: dict[str, Any]) -> str:
     return "\n".join(lines[:60]) + "\n"
 
 
+_LEGACY_MARKERS = (
+    ("# BEGIN ui-ux-orchestrator v3.1.0 hooks", "# END ui-ux-orchestrator v3.1.0 hooks"),
+    ("# BEGIN ui-ux-orchestrator v3.1.0 config", "# END ui-ux-orchestrator v3.1.0 config"),
+)
+
+
 def _upsert_managed_block(path: Path, start_marker: str, end_marker: str, block_body: str) -> str:
     wrapped = f"{start_marker}\n{block_body.rstrip()}\n{end_marker}\n"
     if not path.exists():
@@ -211,6 +239,11 @@ def _upsert_managed_block(path: Path, start_marker: str, end_marker: str, block_
         path.write_text(wrapped, encoding="utf-8")
         return "created"
     existing = path.read_text(encoding="utf-8")
+    for legacy_start, legacy_end in _LEGACY_MARKERS:
+        if legacy_start in existing and legacy_end in existing and legacy_start != start_marker:
+            before, rest = existing.split(legacy_start, 1)
+            _, after = rest.split(legacy_end, 1)
+            existing = before.rstrip() + ("\n\n" if before.strip() else "") + after.lstrip("\n")
     if start_marker in existing and end_marker in existing:
         before, rest = existing.split(start_marker, 1)
         _, after = rest.split(end_marker, 1)
@@ -305,7 +338,9 @@ def _cmd_init(args: argparse.Namespace) -> int:
         handoffs = ["bmad-agent-ux-designer", "bmad-agent-architect"]
 
     state: dict[str, Any] = {
-        "schema_version": "3.0.0",
+        "schema_version": VERSION,
+        "skill_version": VERSION,
+        "bmad_required": BMAD_REQUIRED,
         "feature": args.feature,
         "case": chosen_case,
         "phase": args.phase,
@@ -323,6 +358,8 @@ def _cmd_init(args: argparse.Namespace) -> int:
             "ui_code_gate": "PENDING",
             "project_tests": "PENDING",
         },
+        "gate_evidence": {},
+        "artifacts": [],
         "waves": [],
     }
     _save_state(state_path, state)
@@ -419,9 +456,46 @@ def _cmd_set_gate(args: argparse.Namespace) -> int:
     if value not in VALID_GATE_VALUES:
         raise ValueError(f"Invalid gate status '{value}'. Allowed: {sorted(VALID_GATE_VALUES)}")
 
+    if value == "PASSED":
+        # Evidência, não autodeclaração: relatório existente + SHA-256.
+        if not args.report:
+            raise ValueError(
+                f"set-gate {gate_name} PASSED exige --report <caminho> com a saída do gate."
+            )
+        report_path = _safe_resolve_under(ws, args.report)
+        if not report_path.is_file():
+            raise ValueError(f"Gate report not found: {args.report}")
+        digest = hashlib.sha256(report_path.read_bytes()).hexdigest()
+        state.setdefault("gate_evidence", {})[gate_name] = {
+            "report": report_path.relative_to(ws).as_posix(),
+            "sha256": digest,
+            "recorded_at": _utc_now(),
+        }
+        state["gates"][gate_name] = value
+        _save_state(state_path, state)
+        print(f"ORCHESTRATOR_GATE [UPDATED] gate={gate_name} status={value} sha256={digest[:16]}...")
+        return 0
+
     state["gates"][gate_name] = value
+    state.get("gate_evidence", {}).pop(gate_name, None)
     _save_state(state_path, state)
     print(f"ORCHESTRATOR_GATE [UPDATED] gate={gate_name} status={value}")
+    return 0
+
+
+def _cmd_record_artifact(args: argparse.Namespace) -> int:
+    ws = Path(args.workspace).resolve()
+    state_path = _safe_resolve_under(ws, args.state_path)
+    state = _load_state(state_path)
+    artifact_path = _safe_resolve_under(ws, args.path)
+    if not artifact_path.is_file():
+        raise ValueError(f"Artifact not found: {args.path}")
+    rel = artifact_path.relative_to(ws).as_posix()
+    artifacts = state.setdefault("artifacts", [])
+    if rel not in artifacts:
+        artifacts.append(rel)
+    _save_state(state_path, state)
+    print(f"ORCHESTRATOR_ARTIFACT [RECORDED] path={rel} total={len(artifacts)}")
     return 0
 
 
@@ -442,6 +516,25 @@ def _cmd_verify_closeout(args: argparse.Namespace) -> int:
             missing.append(f"ui_code_gate={gates.get('ui_code_gate')}")
         if gates.get("project_tests") not in ("PASSED", "NOT_APPLICABLE_STATIC"):
             missing.append(f"project_tests={gates.get('project_tests')}")
+
+    # Fail-closed: closeout sem trabalho registrado não fecha.
+    total_tasks = sum(len(w.get("tasks", [])) for w in state.get("waves", []))
+    artifact_files = [
+        p for p in (
+            "docs/ui-ux/UI_SPEC.md", "docs/ui-ux/DESIGN_SYSTEM.md",
+            "docs/ui-ux/UX_PLAN.md", "docs/ui-ux/EXECUTIVE_SUMMARY.md",
+            "docs/DESIGN_SYSTEM.md", "DESIGN_SYSTEM.md",
+        ) if (ws / p).is_file()
+    ]
+    declared_artifacts = state.get("artifacts", [])
+    if total_tasks == 0:
+        missing.append("tasks=0 (nenhuma tarefa registrada)")
+    if phase == "coding" and not artifact_files and not declared_artifacts:
+        missing.append("artifacts=0 (nenhum artefato de planejamento no workspace)")
+    # Gate PASSED sem evidência (manifesto legado/adulterado) não fecha.
+    for gate_name, gate_value in gates.items():
+        if gate_value == "PASSED" and gate_name not in state.get("gate_evidence", {}):
+            missing.append(f"{gate_name}=PASSED sem evidência (relatório+sha256)")
 
     blocked_tasks: list[str] = []
     for w in state.get("waves", []):
@@ -481,9 +574,18 @@ def _cmd_install_bmad_hooks(args: argparse.Namespace) -> int:
     return 0
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:  # erro de uso = exit 3
+        self.print_usage(sys.stderr)
+        self.exit(3, f"{self.prog}: error: {message}\n")
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Deterministic Dual BMAD/Standalone Orchestrator Manifest CLI")
-    sub = parser.add_subparsers(dest="command", required=True)
+    parser = _Parser(
+        description=f"Orchestrator manifest ui-ux-orchestrator v{VERSION} (BMAD >= {BMAD_REQUIRED} ou standalone)",
+        epilog="Exit codes: 0=ok | 1=FAILED (colisão/closeout) | 2=WARNING (n/a) | 3=uso/IO | 4=SKIPPED (n/a)",
+    )
+    sub = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
 
     p_det = sub.add_parser("detect-env", help="Detect BMAD installation, artifacts, and suggested phase")
     p_det.add_argument("--workspace", default=".")
@@ -523,7 +625,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_gate.add_argument("--state-path", default=DEFAULT_STATE_REL)
     p_gate.add_argument("--gate", required=True)
     p_gate.add_argument("--status", required=True)
+    p_gate.add_argument("--report", default="", help="Relatório do gate (obrigatório para PASSED)")
     p_gate.set_defaults(func=_cmd_set_gate)
+
+    p_art = sub.add_parser("record-artifact", help="Register a produced artifact path in the manifest")
+    p_art.add_argument("--workspace", default=".")
+    p_art.add_argument("--state-path", default=DEFAULT_STATE_REL)
+    p_art.add_argument("--path", required=True)
+    p_art.set_defaults(func=_cmd_record_artifact)
 
     p_close = sub.add_parser("verify-closeout", help="Verify mandatory closeout gates before completion")
     p_close.add_argument("--workspace", default=".")

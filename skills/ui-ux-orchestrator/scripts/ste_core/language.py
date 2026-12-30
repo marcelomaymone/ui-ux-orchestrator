@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from ste_core.constants import EN_EXCLUSIVE_STOPWORDS, PT_LANGUAGE_STOPWORDS
+from ste_core.constants import EN_EXCLUSIVE_STOPWORDS, PT_LANGUAGE_STOPWORDS, URL_RE
 from ste_core.segments import (
     _strip_markdown_links,
     strip_frontmatter_and_code_blocks,
@@ -24,7 +24,7 @@ def detect_language(text: str) -> str:
     para evitar que identificadores técnicos em inglês distorçam documentos em português.
     """
     clean_text = strip_frontmatter_and_code_blocks(text)
-    lexical_text = strip_inline_code(_strip_markdown_links(clean_text))
+    lexical_text = URL_RE.sub(" ", strip_inline_code(_strip_markdown_links(clean_text)))
     tokens = _WORD_RE.findall(lexical_text.lower())
 
     if not tokens:

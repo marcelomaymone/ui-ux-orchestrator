@@ -10,7 +10,7 @@ WORD_LIMITS: dict[str, dict[str, int]] = {
     "pt-BR": {"procedural": 24, "descriptive": 30},
 }
 
-DEFAULT_REPORT_PATH = "docs/ui-ux/reviews/ste-lint-report.json"
+DEFAULT_REPORT_PATH = "_bmad-output/reviews/ste-lint-report.json"
 MAX_INPUT_BYTES = 10 * 1024 * 1024
 
 ENG_OMISSION_PATTERNS: tuple[str, ...] = (
@@ -50,9 +50,7 @@ PT_OMISSION_PATTERNS: tuple[str, ...] = (
     r"\bpendente\b",
     r"\bse aplic[aá]vel\b",
     r"\btbd\b",
-    r"(?-i:\bTODO\b)|\btodo\s*:",
-    r"\bfixme\b",
-    r"\bwip\b",
+    r"(?-i:\b(?:TODO|FIXME|WIP)\b\s*[:\-])",
 )
 
 PT_LANGUAGE_STOPWORDS: frozenset[str] = frozenset({
@@ -154,31 +152,38 @@ DEFAULT_APPROVED_ADJECTIVES: frozenset[str] = frozenset({
 })
 
 ALLOWED_SLASH_PROTOCOLS_RE = re.compile(
-    r"\b(?:TCP/IP|CI/CD|I/O|R/W|HTTP/1\.1|HTTP/2|HTTP/3|UTF-8|OS/2|24/7|UI/UX|UX/UI|A/B"
-    r"|HTML/CSS/JS|HTML/CSS|CSS/JS|SSR/CSR|RBAC/ABAC|LGPD/GDPR|Cmd/Ctrl|Ctrl/Cmd|PLP/PDP"
-    r"|SRP/DIP|SRP/OCP|ISP/DIP|LSP/ISP)\b",
+    r"\b(?:TCP/IP|CI/CD|I/O|R/W|UI/UX|UX/UI|HTTP/1\.1|HTTP/2|HTTP/3|UTF-8|OS/2|24/7)\b",  # UI/UX: termo do domínio
     re.IGNORECASE,
 )
 URL_RE = re.compile(r"https?://[^\s)\]>\"']+")
 MIME_RE = re.compile(r"\b(?:application|text|image|audio|video|multipart)/[a-z0-9.+-]+\b", re.IGNORECASE)
 FRACTION_OR_DATE_RE = re.compile(r"\b\d+/\d+(?:/\d+)?\b")
 # Caminhos de sistema exigem prefixo explícito (~, ., .., drive, /) ou >=2 segmentos / extensão para não mascarar 'read/write'
+# Só mascara path com prefixo explícito (~/, ./, ../, drive, / inicial) ou extensão de arquivo.
+# Sequências alfabéticas puras (read/write/delete) NÃO são path: são conector ambíguo.
 FS_PATH_RE = re.compile(
     r"(?:~|\.{1,2}|[A-Za-z]:)(?:/|\\)[\w.\-/\\]+"
     r"|(?<![A-Za-z0-9])/(?:[\w.\-]+/)*[\w.\-]+/?"
-    r"|\b[\w.\-]+(?:/[\w.\-]+){2,}\b"
     r"|\b[\w.\-]+/[\w.\-]+\.[a-z0-9]{1,6}\b"
 )
 
-TABLE_SEPARATOR_RE = re.compile(r"^\s*\|[\s:\-|]+\|\s*$")
+TABLE_SEPARATOR_RE = re.compile(r"^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$")
 NUMBERED_STEP_RE = re.compile(r"^\s*\d+\.\s+")
 LIST_PREFIX_RE = re.compile(r"^\s*(?:\d+\.|\-|\*)\s+")
 MULTI_ACTION_RE = re.compile(r"\b(?:and then|while|whereas|meanwhile)\b|,\s+and\s+[a-z]+", re.IGNORECASE)
-PASSIVE_VOICE_RE = re.compile(r"\b(?:is|are|was|were|be|been|being)\s+([a-z]+(?:ed|en))\b", re.IGNORECASE)
+PASSIVE_VOICE_RE = re.compile(
+    r"\b(?P<aux>is|are|was|were|be|been|being|gets?|got|"
+    r"(?:must|should|shall|will|would|can|could|may|might)\s+be|"
+    r"(?:has|have|had)\s+been)\s+"
+    r"(?:(?P<adv>[a-z]+ly)\s+)?"
+    r"(?P<part>[a-z]{3,}(?:ed|en)|fed|written|given|known|shown|taken|chosen|driven|frozen|hidden|proven|spoken|forbidden|broken|done|made|sent|built|kept|held|found|told|brought|thought|bought|caught|taught|left|lost|paid|said|sold|understood)\b",
+    re.IGNORECASE,
+)
 NOMINALIZATION_RE = re.compile(r"\b([A-Za-z]{5,}(?:tion|ment|ization|ance|ence))\b")
 OPTIONAL_RE = re.compile(r"\b(?:optional|opcional)\b", re.IGNORECASE)
 FALLBACK_RE = re.compile(r"\b(?:default|fallback|padr[aã]o)\b", re.IGNORECASE)
-MD_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
+# Grupos limitados e sem quebra de linha: evita ReDoS quadrático em "[a](b " repetido.
+MD_LINK_RE = re.compile(r"\[([^\]\n]{1,200})\]\(([^)\s]{1,500})(?:\s+\"[^\"\n]{0,200}\")?\)")
 
 TYPE_HEADER_NAMES: frozenset[str] = frozenset({"type", "tipo", "data type", "tipo de dado"})
 INVALID_TYPE_CELL_VALUES: frozenset[str] = frozenset({"", "-", "tbd", "any", "unknown"})
@@ -188,11 +193,22 @@ PT_MULTI_ACTION_RE = re.compile(
     r"\b(?:e ent[aã]o|e depois|enquanto|ao mesmo tempo em que)\b|,\s+e\s+[a-zà-öø-ÿ]+",
     re.IGNORECASE,
 )
+# Captura qualquer palavra após o auxiliar; a validação do sufixo de particípio é feita
+# sobre a forma sem acentos em rules.py (excluído -> excluido casa; rápido é excluído por lista).
 PT_PASSIVE_VOICE_RE = re.compile(
-    r"\b(?:[éÉ]|s[aã]o|foi|foram|ser[aá]|ser[aã]o|seja|sejam|deve\s+ser|devem\s+ser)\s+"
-    r"([a-zà-öø-ÿ]+(?:ado|ada|ados|adas|ido|ida|idos|idas))\b",
+    r"\b(?:é|s[aã]o|foi|foram|ser[aá]|ser[aã]o|seja|sejam|deve\s+ser|devem\s+ser|pode\s+ser|podem\s+ser)\s+"
+    r"(?:[a-zà-öø-ÿ]+mente\s+)?"
+    r"([a-zà-öø-ÿ]+)\b",
     re.IGNORECASE,
 )
+# Palavras em -ido/-ada que não são particípio (forma sem acentos)
+PT_NON_PARTICIPLE_IDO: frozenset[str] = frozenset({
+    "rapido", "rapida", "liquido", "liquida", "solido", "solida", "valido", "valida",
+    "invalido", "invalida", "timido", "timida", "acido", "acida", "rigido", "rigida",
+    "lucido", "lucida", "nitido", "nitida", "placido", "placida", "florido", "florida",
+    "comprido", "comprida", "devido", "devida", "sentido", "ouvido", "ruido", "pedido",
+    "cuidado", "resultado", "mercado", "estado", "lado", "dado", "grau",
+})
 # Particípios adjetivados comuns em especificações técnicas pt-BR para evitar falsos positivos de voz passiva
 PT_APPROVED_ADJECTIVES: frozenset[str] = frozenset({
     "obrigatório", "obrigatorio", "configurado", "configurada", "habilitado", "habilitada",
@@ -205,11 +221,7 @@ PT_APPROVED_ADJECTIVES: frozenset[str] = frozenset({
     "limitado", "limitada", "dedicado", "dedicada", "compartilhado", "compartilhada",
     "documentado", "documentada", "declarado", "declarada", "listado", "listada",
     "mapeado", "mapeada", "integrado", "integrada", "validado", "validada",
-    "verificado", "verificada", "selecionado", "selecionada", "focado", "focada",
-    "carregado", "carregada", "truncado", "truncada", "alinhado", "alinhada",
-    "associado", "associada", "virtualizado", "virtualizada", "paginado", "paginada",
-    "sanitizado", "sanitizada", "tipado", "tipada", "reservado", "reservada",
-    "filtrado", "filtrada", "ordenados", "ordenadas",
+    "verificado", "verificada",
 })
 
 # Adjetivos subjetivos sem métrica quantificável ou norma técnica associada
@@ -235,10 +247,9 @@ VAGUE_ADJECTIVE_PT_RE = re.compile(
 )
 QUANTIFIER_OR_STANDARD_RE = re.compile(
     r"(?:"
-    r"\b\d+(?:[.,]\d+)?\s*(?:ms|s|sec|seconds?|segundos?|minutos?|min|h|hours?|horas?|%|mb|gb|kb|tb|req/s|rps|tps|users?|usu[aá]rios?|itens?|items?|linhas?|lines?|dias?|days?|px|rem|em|ch|vh|vw|dvh|svh|fps|hz|pt|dp|sp)\b"
-    r"|\b\d+(?:[.,]\d+)?\s*:\s*1\b"
-    r"|(?:<=|>=|<|>|≤|≥)\s*\d+"
-    r"|\b(?:SLA|SLO|SLI|P95|P99|WCAG(?:\s*2\.[12])?|WAI-ARIA|ARIA|DTCG|LCP|INP|CLS|CWV|ISO(?:\s*\d+)?|LGPD|GDPR|OWASP|ASVS|CSP|SRI|CORS|CSRF|XSS|DOMPurify|TLS(?:\s*1\.[23])?|HTTPS|OAuth2?|JWT|RBAC|ABAC|AES-?256|SHA-?256|STRIDE|SOLID|REST|gRPC|GraphQL|ACID)\b"
+    r"\b\d+(?:[.,]\d+)?\s*(?:ms|s|sec|seconds?|segundos?|minutos?|min|h|hours?|horas?|%|mb|gb|kb|tb|req/s|rps|tps|users?|usu[aá]rios?|itens?|items?|linhas?|lines?|dias?|days?|px|rem|em)\b"
+    r"|(?:<=|>=|<|>)\s*\d+"
+    r"|\b(?:SLA|SLO|SLI|P95|P99|WCAG|ISO(?:\s*\d+)?|LGPD|GDPR|OWASP|TLS(?:\s*1\.[23])?|HTTPS|OAuth2?|JWT|RBAC|ABAC|AES-?256|SHA-?256|STRIDE|REST|gRPC|ACID)\b"
     r")",
     re.IGNORECASE,
 )

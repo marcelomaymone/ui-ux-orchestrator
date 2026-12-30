@@ -8,19 +8,30 @@ Executa o pipeline em 8 estágios:
   validate  -> Valida primitivas, PBR, orçamento de performance e acessibilidade.
   codegen   -> Emite factory TypeScript `THREE.Group` com `.dispose()` e reduced-motion.
 
-100% Python 3.10+ stdlib (zero pip). Saída de stdout estritamente <= 10 linhas.
+100% Python 3.10+ stdlib (zero pip). Saída de stdout <= 10 linhas.
+--out confinado ao cwd (mesma política dos demais scripts; --allow-outside-cwd libera).
+NaN/Infinity rejeitados em qualquer campo numérico; negativos rejeitados onde
+o valor é magnitude (args de geometria, intensity, camera, PBR). Posição,
+rotação e spin admitem negativo (coordenada/sentido), mas não NaN/Infinity.
+
+Exit codes (unificados): 0=ok | 1=FAILED (validate/codegen) | 2=WARNING (n/a)
+3=uso/IO | 4=SKIPPED (n/a; reservado ao STE).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import struct
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _version import VERSION  # noqa: E402
 
 REQUIRED_STAGES: tuple[str, ...] = (
     "blockout",
@@ -162,7 +173,7 @@ def build_default_spec(name: str, image_info: dict[str, Any] | None = None) -> d
     cam_dist = image_info["camera_distance_suggested"] if image_info else 4.2
 
     return {
-        "schema_version": "3.0.0",
+        "schema_version": VERSION,
         "name": name,
         "aria_label": f"Interactive procedural 3D model representing {name}",
         "reduced_motion_fallback": "static-resting-pose",
@@ -222,10 +233,36 @@ def build_default_spec(name: str, image_info: dict[str, Any] | None = None) -> d
     }
 
 
+def _check_finite(value: Any, path: str, errors: list[str]) -> None:
+    """NaN/Infinity/bool em qualquer campo numérico da spec é erro."""
+    if isinstance(value, bool):
+        errors.append(f"INVALID_NUMBER ({path}): bool não é número válido.")
+    elif isinstance(value, float) and not math.isfinite(value):
+        errors.append(f"NON_FINITE_NUMBER ({path}): {value} não é finito.")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            _check_finite(item, f"{path}.{key}", errors)
+    elif isinstance(value, list):
+        for idx, item in enumerate(value):
+            _check_finite(item, f"{path}[{idx}]", errors)
+
+
+def _check_magnitude(value: Any, path: str, errors: list[str], *, positive: bool = False) -> None:
+    """Magnitude (geometria/intensidade/câmera) não admite negativo (nem zero se positive)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        errors.append(f"INVALID_NUMBER ({path}): esperado número, recebido {type(value).__name__}.")
+    elif not math.isfinite(value):
+        pass  # já reportado por _check_finite
+    elif value < 0 or (positive and value == 0):
+        errors.append(f"NEGATIVE_MAGNITUDE ({path}): {value} inválido para magnitude.")
+
+
 def validate_spec(spec: dict[str, Any], strict: bool = False) -> tuple[list[str], list[str]]:
     """Retorna listas `(errors, warnings)` auditando estrutura, PBR, orçamento e a11y."""
     errors: list[str] = []
     warnings: list[str] = []
+
+    _check_finite(spec, "spec", errors)
 
     name = str(spec.get("name", ""))
     if not PASCAL_NAME_RE.match(name):
@@ -243,7 +280,17 @@ def validate_spec(spec: dict[str, Any], strict: bool = False) -> tuple[list[str]
         if not isinstance(stages, dict) or not str(stages.get(stage, "")).strip():
             errors.append(f"MISSING_STAGE: stage '{stage}' is empty or missing.")
 
+    camera = spec.get("camera", {})
+    if isinstance(camera, dict):
+        for cam_key in ("fov", "distance"):
+            if cam_key in camera:
+                _check_magnitude(camera[cam_key], f"camera.{cam_key}", errors, positive=True)
+
     lights = spec.get("lights", [])
+    if isinstance(lights, list):
+        for li, light in enumerate(lights):
+            if isinstance(light, dict) and "intensity" in light:
+                _check_magnitude(light["intensity"], f"lights[{li}].intensity", errors)
     if not isinstance(lights, list) or len(lights) == 0:
         errors.append("MISSING_LIGHTS: declare at least 1 light.")
     elif len(lights) > MAX_LIGHTS:
@@ -275,9 +322,12 @@ def validate_spec(spec: dict[str, Any], strict: bool = False) -> tuple[list[str]
 
         args = part.get("args", [])
         if isinstance(args, list):
-            for val in args:
-                if isinstance(val, (int, float)) and val > MAX_RADIAL_SEGMENTS:
+            for ai, val in enumerate(args):
+                _check_magnitude(val, f"parts.{pid}.args[{ai}]", errors)
+                if isinstance(val, (int, float)) and not isinstance(val, bool) and val > MAX_RADIAL_SEGMENTS:
                     errors.append(f"SEGMENT_BUDGET_EXCEEDED ({pid}): arg {val} > {MAX_RADIAL_SEGMENTS}.")
+        elif args:
+            errors.append(f"INVALID_ARGS ({pid}): 'args' deve ser lista de números.")
 
         mat = part.get("material", {})
         color = str(mat.get("color", ""))
@@ -286,7 +336,7 @@ def validate_spec(spec: dict[str, Any], strict: bool = False) -> tuple[list[str]
         for pbr_key in ("roughness", "metalness"):
             if pbr_key in mat:
                 val = mat[pbr_key]
-                if not isinstance(val, (int, float)) or val < 0.0 or val > 1.0:
+                if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) or val < 0.0 or val > 1.0:
                     errors.append(f"INVALID_PBR ({pid}): {pbr_key}={val} outside [0, 1].")
 
     if strict and warnings:
@@ -319,7 +369,7 @@ def generate_typescript_factory(spec: dict[str, Any]) -> str:
     parts = spec.get("parts", [])
 
     lines: list[str] = [
-        f"// Generated by threejs_forge.py from procedural 8-stage spec ({name}).",
+        f"// Generated by threejs_forge.py (ui-ux-orchestrator v{VERSION}) from procedural 8-stage spec ({name}).",
         "// Zero 'any' contract with deterministic recursive .dispose() and reduced-motion guard.",
         'import * as THREE from "three";',
         "",
@@ -351,6 +401,12 @@ def generate_typescript_factory(spec: dict[str, Any]) -> str:
         ])
 
     lines.append("")
+    # Cores como constantes de token nomeadas (camada de tokens, não literal inline)
+    for part in parts:
+        mat = part["material"]
+        hex_num = "0x" + mat["color"].lstrip("#")
+        lines.append(f"  const COLOR_{part['id']} = {hex_num};")
+    lines.append("")
     for part in parts:
         pid = part["id"]
         prim = part["primitive"]
@@ -359,13 +415,12 @@ def generate_typescript_factory(spec: dict[str, Any]) -> str:
         px, py, pz = part.get("position", [0.0, 0.0, 0.0])
         rx, ry, rz = part.get("rotation", [0.0, 0.0, 0.0])
         mat = part["material"]
-        hex_num = "0x" + mat["color"].lstrip("#")
         rough = mat.get("roughness", 0.5)
         metal = mat.get("metalness", 0.2)
 
         lines.extend([
             f"  const {pid}Geometry = {_geometry_expr(prim, args)};",
-            f"  const {pid}Material = new THREE.MeshStandardMaterial({{ color: {hex_num}, roughness: {rough}, metalness: {metal} }});",
+            f"  const {pid}Material = new THREE.MeshStandardMaterial({{ color: COLOR_{pid}, roughness: {rough}, metalness: {metal} }});",
             f"  const {pid}Mesh = new THREE.Mesh({pid}Geometry, {pid}Material);",
             f'  {pid}Mesh.name = "{pid}";',
             f"  {pid}Mesh.position.set({px}, {py}, {pz});",
@@ -410,6 +465,25 @@ def generate_typescript_factory(spec: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def validate_out_path(out_path: Path, allow_outside_cwd: bool = False) -> Path:
+    """Confina --out ao cwd e rejeita symlink (mesma política dos demais scripts)."""
+    if out_path.is_symlink():
+        raise ValueError(f"Output path cannot be a symlink: {out_path}")
+    cwd_resolved = Path.cwd().resolve()
+    resolved = out_path.resolve()
+    if not allow_outside_cwd and not resolved.is_relative_to(cwd_resolved):
+        raise ValueError(
+            f"Output path '{out_path}' resolves outside current working directory. "
+            "Use --allow-outside-cwd to override."
+        )
+    for parent in resolved.parents:
+        if parent == cwd_resolved.parent:
+            break
+        if parent.exists() and parent.is_symlink():
+            raise ValueError(f"Symlink ancestor is not allowed in output path: {parent}")
+    return resolved
+
+
 def _cmd_probe(args: argparse.Namespace) -> int:
     info = probe_image(Path(args.image))
     print(
@@ -425,7 +499,7 @@ def _cmd_probe(args: argparse.Namespace) -> int:
 def _cmd_init_spec(args: argparse.Namespace) -> int:
     image_info = probe_image(Path(args.image)) if args.image else None
     spec = build_default_spec(args.name, image_info=image_info)
-    out = Path(args.out)
+    out = validate_out_path(Path(args.out), allow_outside_cwd=args.allow_outside_cwd)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"THREE_SPEC_INIT [PASSED] name={args.name} stages=8 parts={len(spec['parts'])}")
@@ -456,7 +530,7 @@ def _cmd_codegen(args: argparse.Namespace) -> int:
             print(f"- {err}")
         return 1
     ts_code = generate_typescript_factory(spec)
-    out = Path(args.out)
+    out = validate_out_path(Path(args.out), allow_outside_cwd=args.allow_outside_cwd)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(ts_code, encoding="utf-8")
     print(f"THREE_CODEGEN [PASSED] factory=create{spec['name']}Model lines={len(ts_code.splitlines())}")
@@ -464,9 +538,18 @@ def _cmd_codegen(args: argparse.Namespace) -> int:
     return 0
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:  # erro de uso = exit 3
+        self.print_usage(sys.stderr)
+        self.exit(3, f"{self.prog}: error: {message}\n")
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Stdlib Procedural Three.js 8-Stage Forge CLI")
-    sub = parser.add_subparsers(dest="command", required=True)
+    parser = _Parser(
+        description=f"Procedural Three.js forge ui-ux-orchestrator v{VERSION}",
+        epilog="Exit codes: 0=ok | 1=FAILED | 2=WARNING (n/a) | 3=uso/IO | 4=SKIPPED (n/a)",
+    )
+    sub = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
 
     p_probe = sub.add_parser("probe", help="Inspect image dimensions and camera framing via stdlib")
     p_probe.add_argument("--image", required=True)
@@ -476,6 +559,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("--name", required=True, help="PascalCase model name")
     p_init.add_argument("--image", default="", help="Optional reference image path")
     p_init.add_argument("--out", required=True, help="Output JSON spec path")
+    p_init.add_argument("--allow-outside-cwd", action="store_true")
     p_init.set_defaults(func=_cmd_init_spec)
 
     p_val = sub.add_parser("validate", help="Validate 8-stage spec against PBR, budgets, and a11y")
@@ -486,6 +570,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_gen = sub.add_parser("codegen", help="Emit TypeScript THREE.Group factory with dispose()")
     p_gen.add_argument("--spec", required=True)
     p_gen.add_argument("--out", required=True)
+    p_gen.add_argument("--allow-outside-cwd", action="store_true")
     p_gen.set_defaults(func=_cmd_codegen)
 
     return parser

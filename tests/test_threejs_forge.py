@@ -49,13 +49,14 @@ class TestThreejsForge(unittest.TestCase):
             spec_path = Path(tmp) / "artifact.sculpt.json"
             ts_path = Path(tmp) / "createArtifactModel.ts"
 
-            c_init, _ = self._run_cli(["init-spec", "--name", "DemoArtifact", "--out", str(spec_path)])
+            # v4: --out confinado ao cwd; tmp exige --allow-outside-cwd explícito
+            c_init, _ = self._run_cli(["init-spec", "--name", "DemoArtifact", "--out", str(spec_path), "--allow-outside-cwd"])
             self.assertEqual(c_init, 0)
 
             c_val, _ = self._run_cli(["validate", "--spec", str(spec_path), "--strict"])
             self.assertEqual(c_val, 0)
 
-            c_gen, _ = self._run_cli(["codegen", "--spec", str(spec_path), "--out", str(ts_path)])
+            c_gen, _ = self._run_cli(["codegen", "--spec", str(spec_path), "--out", str(ts_path), "--allow-outside-cwd"])
             self.assertEqual(c_gen, 0)
             code_text = ts_path.read_text(encoding="utf-8")
             self.assertIn("dispose", code_text)

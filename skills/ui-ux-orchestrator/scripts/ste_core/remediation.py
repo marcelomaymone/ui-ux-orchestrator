@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
-# Regras cuja correção é determinística no próprio arquivo sem alterar decisões de negócio
+# Regras cuja correção é determinística sem alterar decisões de negócio.
+# NON_COMPLIANT_LANGUAGE (tradução integral) e PASSIVE_VOICE_SUSPECT (exige inventar ator)
+# foram removidas: são mutação semântica, não correção textual (revisão 2026-12-29, P0-6).
 AUTO_FIX_RULES: frozenset[str] = frozenset({
     "SENTENCE_LENGTH_LIMIT",
     "BANNED_DICTIONARY_SYNONYM",
     "BANNED_SLASH_CONNECTOR",
     "MULTI_ACTION_STEP",
-    "PASSIVE_VOICE_SUSPECT",
     "NOMINALIZATION_DETECTED",
-    "NON_COMPLIANT_LANGUAGE",
 })
 
 # Tokens de omissão editorial que podem ser removidos/reescritos diretamente sem decisão de negócio
@@ -65,8 +65,8 @@ def classify_violation(violation: dict[str, Any], lang: str) -> dict[str, Any]:
 
 def summarize_remediation(violations: list[dict[str, Any]]) -> dict[str, Any]:
     """Consolida contagens de ações automáticas e escalonamentos ao usuário."""
-    auto_fix_count = sum(1 for v in violations if v.get("remediation_action") == "AUTO_FIX")
-    ask_user_count = sum(1 for v in violations if v.get("remediation_action") == "ASK_USER")
+    auto_fix_count = sum(int(v.get("occurrences", 1)) for v in violations if v.get("remediation_action") == "AUTO_FIX")
+    ask_user_count = sum(int(v.get("occurrences", 1)) for v in violations if v.get("remediation_action") == "ASK_USER")
     reasons = sorted({
         str(v["escalation_reason"])
         for v in violations

@@ -72,6 +72,10 @@ PHASE_ALIASES: dict[str, str] = {
     "frontend-architecture": "architecture",
     "threat-model": "architecture",
     "stride": "architecture",
+    "spine": "architecture",
+    "arch-spine": "architecture",
+    "design-spine": "architecture",
+    "ux-spine": "architecture",
     "epics": "epics",
     "epic": "epics",
     "epicos": "epics",
@@ -99,6 +103,14 @@ CODE_EXTENSIONS: frozenset[str] = frozenset({
 })
 
 CODE_DIR_NAMES: frozenset[str] = frozenset({"src", "scripts", "tests", "lib", "app", "components"})
+
+# Aliases genéricos demais para detecção por caminho (design-notes.md não é ux-ui).
+# Continuam válidos via CLI explícito e frontmatter.
+GENERIC_PATH_ALIASES: frozenset[str] = frozenset({
+    "analise", "plano", "spec", "design", "interface", "ui", "ux", "gestao",
+    "iniciativa", "initiative", "brief", "pdr", "adr", "tickets", "historia",
+    "historias", "epico", "epicos", "requisitos", "requirements",
+})
 
 
 @dataclass(frozen=True)
@@ -136,15 +148,27 @@ def _normalize_text_for_search(text: str) -> str:
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
 
 
-def normalize_phase_name(raw_phase: str) -> str | None:
-    """Converte nome ou alias de fase para uma das 9 fases canônicas, ou None se inválido."""
+def normalize_phase_name(
+    raw_phase: str, *, from_path: bool = False, exact: bool = False
+) -> str | None:
+    """Converte nome ou alias de fase para uma das 9 fases canônicas, ou None se inválido.
+
+    Com from_path=True, aliases genéricos (design, spec, plano...) são ignorados.
+    Com exact=True (fase explícita na CLI), só alias exato vale: typo como
+    'ux-u1' não pode cair em 'ux-ui' por casamento de subtoken (fail-closed).
+    """
     norm = _normalize_token(raw_phase)
-    if norm in PHASE_ALIASES:
-        return PHASE_ALIASES[norm]
-    # Tentar correspondência por subtokens quando vier composto (ex.: 'fase-de-arquitetura')
-    for alias in sorted(PHASE_ALIASES, key=len, reverse=True):
+    aliases = {
+        k: v for k, v in PHASE_ALIASES.items()
+        if not (from_path and k in GENERIC_PATH_ALIASES)
+    }
+    if norm in aliases:
+        return aliases[norm]
+    if exact:
+        return None
+    for alias in sorted(aliases, key=len, reverse=True):
         if re.search(rf"(?:^|-){re.escape(alias)}(?:-|$)", norm):
-            return PHASE_ALIASES[alias]
+            return aliases[alias]
     return None
 
 
@@ -186,7 +210,7 @@ def _detect_phase_from_path(file_path: str | None) -> str | None:
     # Priorizar o nome do arquivo antes dos diretórios pais
     candidates = [p.stem, *reversed(p.parts[:-1])]
     for candidate in candidates:
-        resolved = normalize_phase_name(candidate)
+        resolved = normalize_phase_name(candidate, from_path=True)
         if resolved is not None:
             return resolved
     return None
@@ -214,7 +238,7 @@ def resolve_phase(
 
     - `requested_phase == "none"`: preserva o modo legado sem filtro de fase.
     - `requested_phase == "auto"`: exige identificação em uma das 9 fases; caso contrário
-      ou se for código-fonte, retorna `SKIPPED_OUT_OF_SCOPE` (exit 0).
+      ou se for código-fonte, retorna `SKIPPED_OUT_OF_SCOPE` (exit 4).
     - Fase explícita: valida se o alvo não é código-fonte e normaliza para a fase canônica.
     """
     if requested_phase == "none":
@@ -226,6 +250,39 @@ def resolve_phase(
             reason="Legacy mode without --phase gate.",
         )
 
+    if requested_phase != "auto":
+        canonical = normalize_phase_name(requested_phase, exact=True)
+        if canonical is None:
+            return PhaseResolution(
+                in_scope=False,
+                scope_status="INVALID_PHASE",
+                phase=None,
+                detection_source="cli",
+                reason=(
+                    f"Invalid phase '{requested_phase}'. Expected 'auto', 'none', or one of: "
+                    + ", ".join(ALLOWED_PHASES)
+                    + " (pt-BR aliases supported)."
+                ),
+            )
+        # Fase explícita só é vetada por extensão de código; diretório (app/, lib/)
+        # nunca veta artefato .md com fase explícita.
+        suffix = Path(file_path).suffix.lower() if file_path else ""
+        if suffix in CODE_EXTENSIONS:
+            return PhaseResolution(
+                in_scope=False,
+                scope_status="SKIPPED_OUT_OF_SCOPE",
+                phase=None,
+                detection_source="path",
+                reason=f"File extension '{suffix}' is source/config code outside pre-code BMAD phases.",
+            )
+        return PhaseResolution(
+            in_scope=True,
+            scope_status="IN_SCOPE",
+            phase=canonical,
+            detection_source="cli",
+            reason=f"Explicitly scoped to BMAD phase '{canonical}'.",
+        )
+
     is_code, code_reason = _is_code_path(file_path)
     if is_code:
         return PhaseResolution(
@@ -234,24 +291,6 @@ def resolve_phase(
             phase=None,
             detection_source="path",
             reason=code_reason,
-        )
-
-    if requested_phase != "auto":
-        canonical = normalize_phase_name(requested_phase)
-        if canonical is None:
-            return PhaseResolution(
-                in_scope=False,
-                scope_status="SKIPPED_OUT_OF_SCOPE",
-                phase=None,
-                detection_source="cli",
-                reason=f"Phase '{requested_phase}' is outside the 9 allowed BMAD pre-code phases.",
-            )
-        return PhaseResolution(
-            in_scope=True,
-            scope_status="IN_SCOPE",
-            phase=canonical,
-            detection_source="cli",
-            reason=f"Explicitly scoped to BMAD phase '{canonical}'.",
         )
 
     # Modo automático: frontmatter -> caminho -> cabeçalhos H1..H3
@@ -316,10 +355,10 @@ PHASE_REQUIREMENTS: dict[str, tuple[PhaseRequirement, ...]] = {
         _req("risks", "riscos ou restricoes", "risks or constraints", r"\b(?:risco|restricao|premissa|risk|constraint|assumption)\b"),
     ),
     "planning": (
-        _req("milestones", "objetivos ou marcos", "goals or milestones", r"\b(?:marcos?|objetivos?|entregas?|fases?|milestones?|goals?|deliverables?|phases?)\b"),
-        _req("dependencies", "dependencias", "dependencies", r"\b(?:dependencias?|pre-requisitos?|bloqueios?|dependencies|dependency|prerequisites?|blockers?)\b"),
-        _req("risks", "riscos e mitigacoes", "risks and mitigations", r"\b(?:riscos?|mitigac(?:ao|oes)|contingencias?|risks?|mitigations?)\b"),
-        _req("exit_criteria", "criterios de saida ou aceite", "exit or acceptance criteria", r"\b(?:criterios?|aceite|pronto|saida|exit criteria|acceptance|definition of done|dod)\b"),
+        _req("milestones", "objetivos ou marcos", "goals or milestones", r"\b(?:marco|objetivo|entrega|fase|milestone|goal|deliverable|phase)\b"),
+        _req("dependencies", "dependencias", "dependencies", r"\b(?:dependencia|pre-requisito|bloqueio|dependency|prerequisite|blocker)\b"),
+        _req("risks", "riscos e mitigacoes", "risks and mitigations", r"\b(?:risco|mitigacao|contingencia|risk|mitigation)\b"),
+        _req("exit_criteria", "criterios de saida ou aceite", "exit or acceptance criteria", r"\b(?:criterio|aceite|pronto|saida|exit criteria|acceptance|definition of done|dod)\b"),
     ),
     "briefing": (
         _req("problem", "problema", "problem statement", r"\b(?:problema|contexto|oportunidade|problem|context|opportunity)\b"),
@@ -335,10 +374,10 @@ PHASE_REQUIREMENTS: dict[str, tuple[PhaseRequirement, ...]] = {
         _req("acceptance", "criterios de aceite", "acceptance criteria", r"\b(?:criterio de aceite|criterios de aceite|dado que|quando|entao|acceptance criteria|given|when|then)\b"),
     ),
     "ux-ui": (
-        _req("user_flows", "fluxos ou jornadas do usuario", "user flows or journeys", r"\b(?:fluxos?|jornadas?|navegacao|passos?|flows?|journeys?|navigation)\b"),
-        _req("ui_states", "estados de interface (erro, vazio, carregamento)", "UI states (error, empty, loading)", r"\b(?:estados?|vazio|erros?|carregamento|loading|empty|error states?|skeletons?)\b"),
-        _req("accessibility", "acessibilidade ou responsividade", "accessibility or responsiveness", r"\b(?:acessibilidade|wcag|contrastes?|teclado|responsiv[oa]s?|mobile|desktop|accessibility|responsive)\b"),
-        _req("components", "componentes ou interacoes", "components or interactions", r"\b(?:componentes?|telas?|interac(?:ao|oes)|botoes|botao|formularios?|components?|screens?|interactions?|wireframes?)\b"),
+        _req("user_flows", "fluxos ou jornadas do usuario", "user flows or journeys", r"\b(?:fluxo|jornada|navegacao|passo|flow|journey|navigation)\b"),
+        _req("ui_states", "estados de interface (erro, vazio, carregamento)", "UI states (error, empty, loading)", r"\b(?:estado|estados|vazio|erro|carregamento|loading|empty|error state|ui state|ui states|states|skeleton)\b"),
+        _req("accessibility", "acessibilidade ou responsividade", "accessibility or responsiveness", r"\b(?:acessibilidade|wcag|contraste|teclado|responsivo|mobile|desktop|accessibility|responsive)\b"),
+        _req("components", "componentes ou interacoes", "components or interactions", r"\b(?:componente|tela|interacao|botao|formulario|component|screen|interaction|wireframe)\b"),
     ),
     "architecture": (
         _req("components", "componentes e responsabilidades", "components and responsibilities", r"\b(?:componente|modulo|servico|camada|responsabilidade|component|module|service|layer)\b"),
@@ -360,24 +399,65 @@ PHASE_REQUIREMENTS: dict[str, tuple[PhaseRequirement, ...]] = {
     ),
     "sprints": (
         _req("sprint_goal", "meta da sprint", "sprint goal", r"\b(?:meta da sprint|objetivo da sprint|sprint goal|goal)\b"),
-        _req("backlog_items", "itens ou historias comprometidas", "committed backlog items or stories", r"\b(?:historia|item|ticket|tarefa|backlog|capacidade|story|task|capacity)\b"),
+        _req("backlog_items", "itens ou historias comprometidas", "committed backlog items or stories", r"\b(?:historia|historias|item|itens|items|ticket|tarefa|tarefas|backlog|capacidade|story|stories|task|tasks|capacity)\b"),
         _req("dod", "criterios de conclusao (DoD)", "definition of done", r"\b(?:pronto|dod|criterio|definition of done|acceptance)\b"),
         _req("risks_deps", "riscos, impedimentos ou dependencias", "risks, impediments, or dependencies", r"\b(?:risco|impedimento|dependencia|bloqueio|risk|impediment|dependency|blocker)\b"),
     ),
 }
 
 
+_NEGATION_BEFORE_RE = re.compile(
+    r"\b(?:no|not|without|never|nao|sem|nunca|nenhum|nenhuma)\s+(?:\w+\s+){0,2}$"
+)
+
+
+def extract_section_headings(clean_text: str) -> list[str]:
+    """Headings ATX e rótulos em negrito no início da linha, normalizados sem acentos."""
+    headings: list[str] = []
+    for line in clean_text.splitlines():
+        stripped = line.strip()
+        m = re.match(r"^#{1,6}\s+(.+)$", stripped)
+        if m:
+            headings.append(_normalize_text_for_search(m.group(1).strip().rstrip("#").strip()))
+            continue
+        m = re.match(r"^\*\*([^*]{2,80})\*\*\s*:?", stripped)
+        if m:
+            headings.append(_normalize_text_for_search(m.group(1).strip()))
+    return headings
+
+
+def _heading_satisfies(pattern: re.Pattern[str], headings: list[str]) -> bool:
+    for heading in headings:
+        # Variante singularizada: "Functional Requirements" casa "functional requirement"
+        singular = re.sub(r"\b(\w{3,})ies\b", r"\1y", heading)
+        singular = re.sub(r"\b(\w{3,})s\b", r"\1", singular)
+        for variant in (heading, singular):
+            for match in pattern.finditer(variant):
+                if _NEGATION_BEFORE_RE.search(variant[:match.start()]):
+                    continue
+                return True
+    return False
+
+
 def check_phase_omissions(phase: str, text: str, lang: str) -> list[dict[str, Any]]:
-    """Verifica omissões estruturais mínimas obrigatórias para a fase BMAD informada."""
+    """Omissão = nenhuma seção (heading/rótulo) correspondente no texto limpo.
+
+    Palavra-chave solta no corpo, em frontmatter, código ou comentário NÃO satisfaz;
+    negação imediata ("No functional requirements") também não.
+    O chamador deve passar texto já limpo (sem frontmatter/código/comentário).
+    """
     requirements = PHASE_REQUIREMENTS.get(phase, ())
     if not requirements:
         return []
 
-    normalized_body = _normalize_text_for_search(text)
+    headings = extract_section_headings(text)
     violations: list[dict[str, Any]] = []
 
+    body_norm = _normalize_text_for_search(text[:4000])
     for req in requirements:
-        if req.pattern.search(normalized_body):
+        if _heading_satisfies(req.pattern, headings):
+            continue
+        if req.key == "persona_value" and req.pattern.search(body_norm):
             continue
         if lang == "pt-BR":
             msg = f"Omissão na fase '{phase}': seção ou definição de {req.label_pt} não encontrada."

@@ -36,10 +36,60 @@ def _preserve_newlines(match: re.Match[str]) -> str:
 
 
 def strip_frontmatter_and_code_blocks(text: str) -> str:
-    """Remove frontmatter YAML e blocos de código cercados preservando a contagem exata de linhas."""
+    """Remove frontmatter, cercas de código (``` e ~~~) e comentários HTML, preservando linhas."""
     cleaned = re.sub(r"\A---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)", _preserve_newlines, text)
     cleaned = re.sub(r"```[\s\S]*?```", _preserve_newlines, cleaned)
+    cleaned = re.sub(r"~~~[\s\S]*?~~~", _preserve_newlines, cleaned)
+    cleaned = re.sub(r"<!--[\s\S]*?-->", _preserve_newlines, cleaned)
     return cleaned
+
+
+_ABBREVIATIONS = frozenset({
+    "fig", "sec", "dr", "dra", "mr", "mrs", "ms", "prof", "sr", "sra", "st",
+    "vs", "approx", "dept", "est", "inc", "ltd", "no", "vol", "pp", "ed",
+    "e.g", "i.e", "etc", "obs", "ref", "cap", "art", "pag", "pág",
+})
+
+
+def split_sentences(text: str) -> list[str]:
+    """Divide sentenças sem quebrar em abreviações (Fig., Sec., Dr.) nem em reticências (...)."""
+    parts: list[str] = []
+    start = 0
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch in ".!?":
+            # Reticências não terminam sentença
+            if ch == "." and text[i:i + 3] == "...":
+                i += 3
+                continue
+            # Abreviação conhecida antes do ponto não termina sentença
+            if ch == ".":
+                m = re.search(r"([A-Za-zÀ-ÖØ-öø-ÿ]+(?:\.[A-Za-zÀ-ÖØ-öø-ÿ]+)?)$", text[start:i])
+                if m and m.group(1).lower() in _ABBREVIATIONS:
+                    i += 1
+                    continue
+                # Inicial maiúscula isolada (ex.: "A. Silva")
+                if i >= 1 and text[i - 1].isupper() and (i < 2 or text[i - 2] in " \t"):
+                    i += 1
+                    continue
+            # Só divide se houver espaço + início plausível de sentença, ou fim do texto
+            rest = text[i + 1:]
+            if not rest.strip():
+                break
+            if rest[0] in " \t" and re.match(r"\s+[A-ZÀ-Ö0-9\"'(\[]", rest):
+                parts.append(text[start:i + 1].strip())
+                start = i + 1
+                while start < n and text[start] in " \t":
+                    start += 1
+                i = start
+                continue
+        i += 1
+    tail = text[start:].strip()
+    if tail:
+        parts.append(tail)
+    return [p for p in parts if p]
 
 
 def strip_inline_code(text: str) -> str:
@@ -63,12 +113,36 @@ def mask_allowed_slash_tokens(text: str) -> str:
 
 
 def _split_table_cells(line_str: str) -> list[str]:
+    """Divide células respeitando pipe escapado e code spans (`a|b`)."""
     stripped = line_str.strip()
     if stripped.startswith("|"):
         stripped = stripped[1:]
-    if stripped.endswith("|"):
+    if stripped.endswith("|") and not stripped.endswith("\\|"):
         stripped = stripped[:-1]
-    return [cell.strip() for cell in stripped.split("|")]
+    cells: list[str] = []
+    cur: list[str] = []
+    i = 0
+    in_code = False
+    while i < len(stripped):
+        ch = stripped[i]
+        if ch == "\\" and i + 1 < len(stripped) and stripped[i + 1] == "|":
+            cur.append("|")
+            i += 2
+            continue
+        if ch == "`":
+            in_code = not in_code
+            cur.append(ch)
+            i += 1
+            continue
+        if ch == "|" and not in_code:
+            cells.append("".join(cur).strip())
+            cur = []
+            i += 1
+            continue
+        cur.append(ch)
+        i += 1
+    cells.append("".join(cur).strip())
+    return cells
 
 
 def _flush_buffer(
@@ -89,7 +163,7 @@ def _extract_type_col_indices(cells: list[str]) -> list[int]:
     return [
         col_idx
         for col_idx, cell in enumerate(cells)
-        if re.sub(r"[*_`]", "", cell).strip().lower() in TYPE_HEADER_NAMES
+        if re.sub(r"[*_`]", "", cell).strip().rstrip(":").strip().lower() in TYPE_HEADER_NAMES
     ]
 
 
@@ -122,7 +196,7 @@ def _append_table_segments(
         if is_header:
             segments.append(LintSegment(line=line_no, context="table", text=cell, is_table_header=True))
             continue
-        for part in re.split(r"(?<=[.!?])\s+", cell):
+        for part in split_sentences(cell):
             part_s = part.strip()
             if part_s:
                 segments.append(LintSegment(line=line_no, context="table", text=part_s, is_table_header=False))
@@ -194,7 +268,7 @@ def _process_prose_line(
     line_context = "step" if is_step else "prose"
 
     stripped_line = LIST_PREFIX_RE.sub("", line_str)
-    parts = re.split(r"(?<=[.!?])\s+", stripped_line)
+    parts = split_sentences(stripped_line)
 
     for i, part in enumerate(parts):
         part_s = part.strip()
@@ -224,21 +298,38 @@ def extract_segments(text: str) -> tuple[list[LintSegment], list[tuple[int, str]
     buffer_start_line = 1
     buffer_context = "prose"
     type_col_indices: list[int] = []
+    in_table = False
 
     for idx, raw_line in enumerate(lines):
         line_no = idx + 1
         line_str = raw_line.strip()
+        next_is_separator = idx + 1 < len(lines) and bool(
+            TABLE_SEPARATOR_RE.match(lines[idx + 1].strip())
+        )
+        is_table_line = line_str.startswith("|") or (
+            "|" in line_str and (next_is_separator or in_table or TABLE_SEPARATOR_RE.match(line_str))
+        )
 
-        if not line_str or line_str.startswith("#"):
+        if not line_str:
             _flush_buffer(buffer, buffer_start_line, buffer_context, segments)
             type_col_indices = []
-        elif line_str.startswith("|"):
+            in_table = False
+        elif line_str.startswith("#"):
             _flush_buffer(buffer, buffer_start_line, buffer_context, segments)
+            type_col_indices = []
+            in_table = False
+            heading_text = re.sub(r"^#{1,6}\s+", "", line_str).strip().rstrip("#").strip()
+            if heading_text:
+                segments.append(LintSegment(line=line_no, context="heading", text=heading_text))
+        elif is_table_line:
+            _flush_buffer(buffer, buffer_start_line, buffer_context, segments)
+            in_table = True
             type_col_indices = _process_table_line(
                 idx, line_no, line_str, lines, type_col_indices, segments, table_rows, table_type_issues
             )
         else:
             type_col_indices = []
+            in_table = False
             buffer_start_line, buffer_context = _process_prose_line(
                 line_no, line_str, buffer, buffer_start_line, buffer_context, segments
             )

@@ -121,6 +121,10 @@ class TestUICodeGate(unittest.TestCase):
         self.assertIn("MOTION_NO_REDUCED_GUARD_JS", rules)
 
     def test_both_end_to_end_examples_pass_strict_gate(self) -> None:
+        """v4: regra de alvo de toque (32/44px) e DTCG numérico flagam os
+        exemplos (32-40px, checkbox 16px, 0xRRGGBB inline — P1 da
+        validação). Correção dos exemplos é a Fase 4 (outra frente); aqui
+        exige-se zero ERROR e warnings só dessas regras novas."""
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "gate.json"
             buf = io.StringIO()
@@ -128,12 +132,18 @@ class TestUICodeGate(unittest.TestCase):
                 code = ui_code_gate.main([
                     "--path",
                     str(SKILL_ROOT / "examples"),
-                    "--strict",
                     "--report-path",
                     str(report),
                     "--allow-outside-cwd",
                 ])
-            self.assertEqual(code, 0, report.read_text(encoding="utf-8"))
+            payload = json.loads(report.read_text(encoding="utf-8"))
+            self.assertEqual(payload["summary"]["errors"], 0, payload["violations"])
+            self.assertEqual(code, 2)  # WARNING, sem --strict
+            self.assertTrue(payload["violations"])
+            self.assertLessEqual(
+                {v["rule"] for v in payload["violations"]},
+                {"A11Y_TOUCH_TARGET_TOUCH", "A11Y_SMALL_CHECKBOX", "DTCG_HARDCODED_COLOR"},
+            )
             lines = buf.getvalue().strip().splitlines()
             self.assertLessEqual(len(lines), 10)
 

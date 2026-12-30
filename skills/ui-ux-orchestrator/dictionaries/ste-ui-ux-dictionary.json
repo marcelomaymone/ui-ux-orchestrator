@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "domain": "ui-ux-stride-solid",
-  "standard": "ASD-STE100-Issue-9-UI-UX-Extension",
-  "version": "2.0.0",
+  "standard": "STE-inspired UI/UX project dictionary (not ASD-STE100; no ASD lexicon redistributed)",
+  "version": "4.0.0",
   "approved_words": [
     {"word": "abort", "part_of_speech": "v", "approved_meaning": "Cancel an in-flight asynchronous operation deterministically.", "alternatives_banned": []},
     {"word": "adapter", "part_of_speech": "n", "approved_meaning": "Boundary module translating external payloads into domain types.", "alternatives_banned": []},

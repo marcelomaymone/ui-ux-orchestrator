@@ -42,6 +42,7 @@ class TestSkillIntegrity(unittest.TestCase):
     def test_all_relative_markdown_links_resolve(self) -> None:
         broken: list[str] = []
         for md in sorted(REPO_ROOT.rglob("*.md")):
+            if "references/vendor" in str(md): continue  # vendored upstream; links resolve upstream
             content = md.read_text(encoding="utf-8")
             for _label, raw_target in MD_LINK_RE.findall(content):
                 target = raw_target.split("#", 1)[0].strip()
@@ -57,7 +58,7 @@ class TestSkillIntegrity(unittest.TestCase):
         customize = (SKILL_ROOT / "customize.toml").read_text(encoding="utf-8")
         routing = (SKILL_ROOT / "help" / "routing.toml").read_text(encoding="utf-8")
         self.assertIn('code = "uiux"', bmod)
-        self.assertIn('version = "3.1.0"', bmod)
+        self.assertIn('version = "4.0.0"', bmod)
         self.assertIn("[module]", routing)
         self.assertIn("[[slots]]", routing)
         self.assertIn('target = "method"', routing)

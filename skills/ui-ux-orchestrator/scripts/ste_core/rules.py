@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any
 
 from ste_core.constants import (
@@ -17,14 +18,17 @@ from ste_core.constants import (
     PT_APPROVED_ADJECTIVES,
     PT_LANGUAGE_STOPWORDS,
     PT_MULTI_ACTION_RE,
+    PT_NON_PARTICIPLE_IDO,
     PT_OMISSION_PATTERNS,
     PT_PASSIVE_VOICE_RE,
+    URL_RE,
     QUANTIFIER_OR_STANDARD_RE,
     VAGUE_ADJECTIVE_EN_RE,
     VAGUE_ADJECTIVE_PT_RE,
     WORD_LIMITS,
 )
-from ste_core.dictionary import load_dictionary_bundle, resolve_dictionary_path
+from ste_core.dictionary import DictionaryLoadError, load_dictionary_bundle, resolve_dictionary_path
+from ste_core.levels import check_artifact_graph, check_phase_schema, check_semantic, is_structured_open_question
 from ste_core.language import detect_language
 from ste_core.phases import check_phase_omissions, resolve_phase
 from ste_core.remediation import classify_violation, summarize_remediation
@@ -46,20 +50,36 @@ class STELinter:
         dictionary_path: str | None = None,
         mode: str = "procedural",
         lang: str = "eng-US",
+        check_level: str = "fast",
+        graph_dir: str | None = None,
     ) -> None:
         self._validate_config(mode, lang)
+        if check_level not in ("fast", "gate", "deep"):
+            raise ValueError(f"Unsupported check level '{check_level}'. Expected fast, gate, or deep.")
         self.mode = mode
+        self.check_level = check_level
+        self.graph_dir = graph_dir
         self.requested_lang = lang
         self.lang = lang
         base_lang = "eng-US" if lang == "auto" else lang
         self.max_words = WORD_LIMITS[base_lang][mode]
         self.max_table_words = WORD_LIMITS[base_lang]["procedural"]
         self.dict_path = resolve_dictionary_path(dictionary_path)
+        # Fail-closed: --dict explícito inexistente é erro fatal em qualquer idioma;
+        # bundle vazio em eng-US é erro fatal (nunca PASSED sem léxico).
+        if dictionary_path is not None and not self.dict_path.is_file():
+            raise DictionaryLoadError(
+                f"Dictionary not found: {dictionary_path} (dictionary_status=MISSING)."
+            )
         self.bundle = load_dictionary_bundle(self.dict_path)
+        if lang == "eng-US" and self.bundle.status == "MISSING":
+            raise DictionaryLoadError(
+                f"Dictionary bundle is empty or missing at {self.dict_path} "
+                "(dictionary_status=MISSING); refusing to lint eng-US without a lexicon."
+            )
         self.omission_patterns = PT_OMISSION_PATTERNS if base_lang == "pt-BR" else ENG_OMISSION_PATTERNS
         self._banned_lookup, self._banned_regex = self._build_banned_matcher()
         self._banned_pt_regex = self._build_banned_pt_matcher()
-        self._is_contractual_doc = False
 
     @staticmethod
     def _validate_config(mode: str, lang: str) -> None:
@@ -104,6 +124,7 @@ class STELinter:
         return lookup, re.compile(rf"\b(?:{joined})\b", re.IGNORECASE)
 
     def _build_banned_pt_matcher(self) -> re.Pattern[str] | None:
+        """Matcher dos sinônimos banidos pt-BR do dicionário UI/UX."""
         if not self.bundle.banned_synonyms_pt:
             return None
         sorted_terms = sorted(self.bundle.banned_synonyms_pt.keys(), key=len, reverse=True)
@@ -115,7 +136,8 @@ class STELinter:
         """Conta palavras lexicais ignorando código inline e URLs de links Markdown."""
         no_code = strip_inline_code(text)
         no_links = _strip_markdown_links(no_code)
-        return len(re.findall(r"\b[A-Za-zÀ-ÖØ-öø-ÿ0-9_\-]+\b", no_links))
+        # Hífen e underscore separam palavras para o limite; apóstrofo interno não (don't = 1).
+        return len(re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9]+(?:'[A-Za-zÀ-ÖØ-öø-ÿ]+)?", no_links))
 
     @staticmethod
     def _make_violation(
@@ -138,7 +160,7 @@ class STELinter:
         }
 
     def _check_language_compliance(self, clean_text: str, effective_lang: str) -> list[dict[str, Any]]:
-        lexical_text = strip_inline_code(_strip_markdown_links(clean_text))
+        lexical_text = URL_RE.sub(" ", strip_inline_code(_strip_markdown_links(clean_text)))
         tokens = re.findall(r"\b[A-Za-zÀ-ÖØ-öø-ÿ]+\b", lexical_text.lower())
         if not tokens:
             return []
@@ -188,10 +210,10 @@ class STELinter:
             candidates.extend((word[:-3], word[:-3] + "e"))
         return any(cand in known for cand in candidates)
 
-    def _collect_unknown_terms(self, clean_text: str, effective_lang: str) -> list[str]:
-        # O léxico oficial carregado é exclusivamente eng-US; evitar falsos positivos em pt-BR
+    def _collect_unknown_terms(self, clean_text: str, effective_lang: str) -> list[str] | None:
+        # None = checagem não executada (pt-BR sem léxico ou bundle ausente), nunca 0 disfarçado.
         if effective_lang == "pt-BR" or not self.bundle.approved_terms:
-            return []
+            return None
         masked = mask_allowed_slash_tokens(strip_inline_code(_strip_markdown_links(clean_text)))
         tokens = re.findall(r"\b[A-Za-z]{3,}\b", masked)
         known = self.bundle.approved_terms | set(self.bundle.banned_synonyms.keys())
@@ -227,6 +249,9 @@ class STELinter:
         ]
 
     def _check_omission_tokens(self, seg: LintSegment, lexical_text: str, effective_lang: str) -> list[dict[str, Any]]:
+        # deep: open_question estruturada (owner/due/blocking) substitui TBD/pendente banido
+        if self.check_level == "deep" and is_structured_open_question(seg.text):
+            return []
         violations: list[dict[str, Any]] = []
         patterns = PT_OMISSION_PATTERNS if effective_lang == "pt-BR" else ENG_OMISSION_PATTERNS
         for pattern in patterns:
@@ -246,41 +271,30 @@ class STELinter:
                 )
         return violations
 
-    @staticmethod
-    def _is_contractual_file(file_path: str | None, phase: str | None) -> bool:
-        if phase in {"ux-ui", "architecture"}:
-            return True
-        if not file_path:
-            return True
-        upper_name = file_path.upper()
-        return any(marker in upper_name for marker in ("UI_SPEC", "DESIGN_SYSTEM", "UX_PLAN"))
-
     def _check_banned_synonyms(self, seg: LintSegment, lexical_text: str, effective_lang: str) -> list[dict[str, Any]]:
-        violations: list[dict[str, Any]] = []
-        severity = "ERROR" if (self._is_contractual_doc or seg.context in {"step", "table"}) else "WARNING"
         if effective_lang == "pt-BR":
+            # Sinônimos banidos pt-BR do dicionário UI/UX (extensão da Skill).
             if self._banned_pt_regex is None:
                 return []
+            pt_violations: list[dict[str, Any]] = []
             for match in self._banned_pt_regex.finditer(lexical_text):
                 tok = match.group(0)
                 rep = self.bundle.banned_synonyms_pt.get(tok.lower())
                 if rep is None:
                     continue
-                violations.append(
+                pt_violations.append(
                     self._make_violation(
-                        line=seg.line,
-                        context=seg.context,
-                        rule="BANNED_DICTIONARY_SYNONYM",
-                        severity=severity,
+                        line=seg.line, context=seg.context,
+                        rule="BANNED_DICTIONARY_SYNONYM", severity="WARNING",
                         token=tok,
                         message=f"Termo não aprovado '{tok}' detectado. Utilize '{rep}'.",
                         suggestion=f"Substituir '{tok}' pelo termo canônico '{rep}'.",
                     )
                 )
-            return violations
-
+            return pt_violations
         if effective_lang != "eng-US" or self._banned_regex is None:
             return []
+        violations: list[dict[str, Any]] = []
         for match in self._banned_regex.finditer(lexical_text):
             tok = match.group(0)
             base_term = self._banned_lookup.get(tok.lower())
@@ -292,7 +306,7 @@ class STELinter:
                     line=seg.line,
                     context=seg.context,
                     rule="BANNED_DICTIONARY_SYNONYM",
-                    severity=severity,
+                    severity="WARNING",  # L0 consultivo: léxico derivado tem ruído de extração; --strict eleva
                     token=tok,
                     message=f"Unapproved term '{tok}' detected. Use '{rep}'.",
                     suggestion=f"Replace '{tok}' with approved term '{rep}'.",
@@ -301,7 +315,7 @@ class STELinter:
         return violations
 
     def _check_slash_connectors(self, seg: LintSegment, raw_text: str) -> list[dict[str, Any]]:
-        slash_target = mask_allowed_slash_tokens(strip_inline_code(_strip_markdown_links(raw_text)))
+        slash_target = mask_allowed_slash_tokens(strip_inline_code(_strip_markdown_links(raw_text.replace("／", "/"))))
         return [
             self._make_violation(
                 line=seg.line,
@@ -312,7 +326,7 @@ class STELinter:
                 message=f"Ambiguous slash connector '{match.group(1)}' detected.",
                 suggestion="Replace '/' with explicit conjunction 'and' or 'or'.",
             )
-            for match in re.finditer(r"\b([A-Za-z]+/[A-Za-z]+)\b", slash_target)
+            for match in re.finditer(r"(?=\b([A-Za-zÀ-ÖØ-öø-ÿ]+/[A-Za-zÀ-ÖØ-öø-ÿ]+)\b)", slash_target)
         ]
 
     def _check_multi_action(self, seg: LintSegment, lexical_text: str, effective_lang: str) -> list[dict[str, Any]]:
@@ -335,21 +349,26 @@ class STELinter:
             )
         ]
 
+    @staticmethod
+    def _deaccent(word: str) -> str:
+        decomposed = unicodedata.normalize("NFKD", word.lower())
+        return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
     def _check_passive_voice(self, seg: LintSegment, lexical_text: str, effective_lang: str) -> list[dict[str, Any]]:
         violations: list[dict[str, Any]] = []
-        severity = "ERROR" if (self._is_contractual_doc and seg.context in {"step", "table"}) else "WARNING"
         if effective_lang == "pt-BR":
-            approved_pt = PT_APPROVED_ADJECTIVES | self.bundle.approved_adjectives_pt
+            approved = {self._deaccent(w) for w in PT_APPROVED_ADJECTIVES | self.bundle.approved_adjectives_pt}
             for m_pass in PT_PASSIVE_VOICE_RE.finditer(lexical_text):
-                if m_pass.group(1).lower() in approved_pt:
+                word = self._deaccent(m_pass.group(1))
+                if not re.search(r"(?:ado|ada|ados|adas|ido|ida|idos|idas)$", word):
+                    continue
+                if word in PT_NON_PARTICIPLE_IDO or word in approved:
                     continue
                 phrase = m_pass.group(0)
                 violations.append(
                     self._make_violation(
-                        line=seg.line,
-                        context=seg.context,
-                        rule="PASSIVE_VOICE_SUSPECT",
-                        severity=severity,
+                        line=seg.line, context=seg.context,
+                        rule="PASSIVE_VOICE_SUSPECT", severity="WARNING",
                         token=phrase,
                         message=f"Voz passiva suspeita '{phrase}' detectada.",
                         suggestion="Reescrever a frase na voz ativa com ator explícito.",
@@ -358,15 +377,23 @@ class STELinter:
             return violations
 
         for m_pass in PASSIVE_VOICE_RE.finditer(lexical_text):
-            if m_pass.group(1).lower() in self.bundle.approved_adjectives:
+            participle = m_pass.group("part").lower()
+            aux = m_pass.group("aux").lower()
+            strong = (
+                bool(m_pass.group("adv"))
+                or aux.startswith(("get", "got"))
+                or "been" in aux
+                or any(aux.startswith(m) for m in ("must", "should", "shall", "will", "would", "can", "could", "may", "might"))
+            )
+            # Estado adjetivado simples ("is configured") é tolerado; marcador forte
+            # (modal+be, get-passive, been, advérbio interposto) sempre sinaliza.
+            if not strong and participle in self.bundle.approved_adjectives:
                 continue
             phrase = m_pass.group(0)
             violations.append(
                 self._make_violation(
-                    line=seg.line,
-                    context=seg.context,
-                    rule="PASSIVE_VOICE_SUSPECT",
-                    severity=severity,
+                    line=seg.line, context=seg.context,
+                    rule="PASSIVE_VOICE_SUSPECT", severity="WARNING",
                     token=phrase,
                     message=f"Passive voice suspect '{phrase}' detected.",
                     suggestion="Rewrite sentence in active voice with explicit actor.",
@@ -493,18 +520,39 @@ class STELinter:
         return violations
 
     @staticmethod
-    def _compute_verdict(
-        errors: int,
-        warnings: int,
-        strict: bool,
-        contractual_warnings: int | None = None,
-    ) -> tuple[str, int]:
-        strict_warnings = warnings if contractual_warnings is None else contractual_warnings
-        if errors > 0 or (strict and strict_warnings > 0):
+    def _compute_verdict(errors: int, warnings: int, strict: bool, unknown_count: int = 0) -> tuple[str, int]:
+        """Veredito lexical. Compatibilidade: o antigo PASSED virou LEXICAL_PASS
+        (payload traz legacy_status="PASSED"); consumidores devem usar exit_code.
+        unknown_terms>0: LEXICAL_PASS_WITH_UNKNOWN_TERMS exit 2; em --strict, FAILED exit 1."""
+        if errors > 0 or (strict and (warnings > 0 or unknown_count > 0)):
             return "FAILED", 1
         if warnings > 0:
             return "WARNING", 2
-        return "PASSED", 0
+        if unknown_count > 0:
+            return "LEXICAL_PASS_WITH_UNKNOWN_TERMS", 2
+        return "LEXICAL_PASS", 0
+
+    @staticmethod
+    def _aggregate_violations(violations: list[dict[str, Any]], cap: int = 200) -> tuple[list[dict[str, Any]], bool]:
+        """Agrega violações idênticas (regra+token+severidade) com occurrences e
+        linhas de exemplo; teto de grupos no relatório com truncated=True."""
+        groups: dict[tuple[str, str, str], dict[str, Any]] = {}
+        order: list[tuple[str, str, str]] = []
+        for v in violations:
+            key = (v["rule"], str(v.get("token", "")), v["severity"])
+            if key not in groups:
+                entry = dict(v)
+                entry["occurrences"] = 0
+                entry["lines"] = []
+                groups[key] = entry
+                order.append(key)
+            entry = groups[key]
+            entry["occurrences"] += 1
+            if len(entry["lines"]) < 5 and v["line"] not in entry["lines"]:
+                entry["lines"].append(v["line"])
+        aggregated = [groups[k] for k in order]
+        truncated = len(aggregated) > cap
+        return aggregated[:cap], truncated
 
     def lint_text(
         self,
@@ -513,25 +561,34 @@ class STELinter:
         phase: str = "none",
         file_path: str | None = None,
     ) -> dict[str, Any]:
-        """Executa auditoria completa e retorna payload no schema oficial BMAD v7."""
+        """Auditoria completa. Status de sucesso é LEXICAL_PASS (antes PASSED;
+        legacy_status preserva o nome antigo). SKIPPED_OUT_OF_SCOPE sai com exit 4,
+        fase inválida com exit 3, entrada vazia é erro."""
+        text = unicodedata.normalize("NFC", text)
+        if not text.strip():
+            raise ValueError("Empty input: nothing to lint.")
         resolution = resolve_phase(file_path=file_path, text=text, requested_phase=phase)
         if not resolution.in_scope:
+            is_invalid = resolution.scope_status == "INVALID_PHASE"
             return {
-                "status": "SKIPPED_OUT_OF_SCOPE",
+                "report_type": "ste-lint-report",
+                "schema_version": 2,
+                "status": "INVALID_PHASE" if is_invalid else "SKIPPED_OUT_OF_SCOPE",
+                "legacy_status": "SKIPPED_OUT_OF_SCOPE",
                 "mode": self.mode,
+                "check_level": self.check_level,
                 "lang": self.requested_lang,
                 "detected_lang": self.requested_lang if self.requested_lang != "auto" else "eng-US",
+                "dictionary_status": self.bundle.status,
                 "phase": None,
                 "scope_status": resolution.scope_status,
                 "scope_reason": resolution.reason,
-                "exit_code": 0,
-                "summary": {
-                    "errors": 0,
-                    "warnings": 0,
-                    "unknown_terms": 0,
-                },
+                "exit_code": 3 if is_invalid else 4,
+                "summary": {"errors": 0, "warnings": 0, "unknown_terms": None},
                 "violations": [],
-                "unknown_terms": [],
+                "violations_total": 0,
+                "violations_truncated": False,
+                "unknown_terms": None,
                 "phase_omissions": [],
                 "remediation_summary": {
                     "auto_fix_count": 0,
@@ -541,7 +598,11 @@ class STELinter:
             }
 
         effective_lang = detect_language(text) if self.requested_lang == "auto" else self.requested_lang
-        self._is_contractual_doc = self._is_contractual_file(file_path, resolution.phase)
+        if effective_lang == "eng-US" and self.bundle.status == "MISSING":
+            raise DictionaryLoadError(
+                f"Dictionary bundle is empty or missing at {self.dict_path} "
+                "(dictionary_status=MISSING); refusing to lint eng-US without a lexicon."
+            )
         clean_text = strip_frontmatter_and_code_blocks(text)
         segments, table_rows, table_type_issues = extract_segments(text)
 
@@ -555,35 +616,41 @@ class STELinter:
 
         phase_omissions: list[dict[str, Any]] = []
         if resolution.phase is not None:
-            phase_omissions = check_phase_omissions(resolution.phase, text, effective_lang)
+            phase_omissions = check_phase_omissions(resolution.phase, clean_text, effective_lang)
             violations.extend(phase_omissions)
 
-        # Ordenação determinística: ERROR primeiro, depois WARNING, e por linha
-        severity_rank = {"ERROR": 0, "WARNING": 1}
-        violations.sort(key=lambda v: (severity_rank.get(v["severity"], 2), v["line"], v["rule"]))
+        if self.check_level in ("gate", "deep"):
+            violations.extend(check_phase_schema(resolution.phase, text, effective_lang))
+            if self.graph_dir:
+                violations.extend(check_artifact_graph(self.graph_dir))
+        if self.check_level == "deep":
+            violations.extend(check_semantic(text, effective_lang))
 
-        enriched_violations = [classify_violation(v, effective_lang) for v in violations]
+        severity_rank = {"ERROR": 0, "WARNING": 1}
+        violations.sort(key=lambda v: (severity_rank.get(v["severity"], 2), v["line"], v["rule"], str(v.get("token", ""))))
+
+        errors = sum(1 for v in violations if v["severity"] == "ERROR")
+        warnings = sum(1 for v in violations if v["severity"] == "WARNING")
+        violations_total = len(violations)
+        aggregated, truncated = self._aggregate_violations(violations)
+        enriched_violations = [classify_violation(v, effective_lang) for v in aggregated]
         remediation_summary = summarize_remediation(enriched_violations)
 
-        errors = sum(1 for v in enriched_violations if v["severity"] == "ERROR")
-        warnings = sum(1 for v in enriched_violations if v["severity"] == "WARNING")
-        contractual_warnings = (
-            warnings
-            if self._is_contractual_doc
-            else sum(
-                1
-                for v in enriched_violations
-                if v["severity"] == "WARNING" and v.get("context") in {"step", "table"}
-            )
-        )
         unknown_terms = self._collect_unknown_terms(clean_text, effective_lang)
-        status, exit_code = self._compute_verdict(errors, warnings, strict, contractual_warnings=contractual_warnings)
+        unknown_count = len(unknown_terms) if unknown_terms is not None else 0
+        status, exit_code = self._compute_verdict(errors, warnings, strict, unknown_count)
+        legacy_status = "PASSED" if status.startswith("LEXICAL_PASS") else status
 
         return {
+            "report_type": "ste-lint-report",
+            "schema_version": 2,
             "status": status,
+            "legacy_status": legacy_status,
             "mode": self.mode,
+            "check_level": self.check_level,
             "lang": effective_lang,
             "detected_lang": effective_lang,
+            "dictionary_status": self.bundle.status,
             "phase": resolution.phase,
             "scope_status": resolution.scope_status,
             "scope_reason": resolution.reason,
@@ -591,9 +658,11 @@ class STELinter:
             "summary": {
                 "errors": errors,
                 "warnings": warnings,
-                "unknown_terms": len(unknown_terms),
+                "unknown_terms": len(unknown_terms) if unknown_terms is not None else None,
             },
             "violations": enriched_violations,
+            "violations_total": violations_total,
+            "violations_truncated": truncated,
             "unknown_terms": unknown_terms,
             "phase_omissions": [v["token"] for v in phase_omissions],
             "remediation_summary": remediation_summary,
