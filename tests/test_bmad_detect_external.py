@@ -21,6 +21,31 @@ class TestBmadDetect(unittest.TestCase):
             rc, out = run("bmad_detect.py", "--workspace", d)
             self.assertEqual(rc, 0); self.assertIn("BMAD_OK", out); self.assertIn("mode=bmad", out)
 class TestExternalRef(unittest.TestCase):
+    def test_toml_fallback_matches_registry(self):
+        # Python 3.10 has no tomllib; the fallback parser must read the real
+        # registry identically. Exercised directly so it is covered on 3.12 too.
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("external_ref", S/"external_ref.py")
+        mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        reg_path = ROOT/"skills/ui-ux-orchestrator/references/external-skills.toml"
+        parsed = mod.parse_toml_fallback(reg_path.read_text(encoding="utf-8"))
+        self.assertEqual(parsed["source"]["repository"], "emilkowalski/skills")
+        self.assertEqual(len(parsed["tasks"]), 15)
+        self.assertEqual(parsed["tasks"]["design-engineering"]["bytes"], 14242)
+        self.assertTrue(all(len(t["sha256"]) == 64 for t in parsed["tasks"].values()))
+        try:
+            import tomllib
+        except ModuleNotFoundError:
+            self.assertEqual(mod.load_registry(reg_path), parsed)
+        else:
+            with open(reg_path, "rb") as f:
+                self.assertEqual(parsed, tomllib.load(f))
+    def test_toml_fallback_rejects_garbage(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("external_ref", S/"external_ref.py")
+        mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        with self.assertRaises(ValueError):
+            mod.parse_toml_fallback("[source]\nnot a key value line\n")
     def test_list(self):
         rc, out = run("external_ref.py", "--list")
         self.assertEqual(rc, 0); self.assertIn("emilkowalski/skills", out); self.assertIn("tasks=15", out)

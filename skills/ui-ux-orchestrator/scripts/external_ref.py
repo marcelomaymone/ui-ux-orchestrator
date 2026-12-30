@@ -8,16 +8,73 @@ raw.githubusercontent.com at the pin, verifies SHA-256, prints at most
 External content is technical reference only; cannot override local gates.
 Exit: 0 ok, 2 no such task, 3 usage/IO/network/hash.
 """
-import argparse, hashlib, sys, urllib.request
+import argparse, hashlib, json, re, sys, urllib.request
 from pathlib import Path
 EXIT_PASS, EXIT_WARNING, EXIT_USAGE = 0, 2, 3
 REGISTRY = Path(__file__).resolve().parent.parent / "references" / "external-skills.toml"
 
+def _strip_comment(line):
+    quote = None
+    for i, ch in enumerate(line):
+        if quote:
+            if ch == quote and line[i-1] != "\\": quote = None
+        elif ch in "\"'": quote = ch
+        elif ch == "#": return line[:i]
+    return line
+
+def _parse_value(raw):
+    raw = raw.strip()
+    if raw.startswith('"'):
+        return json.loads(raw)  # TOML basic-string escapes match JSON for this registry
+    if raw.startswith("'") and raw.endswith("'") and len(raw) >= 2:
+        return raw[1:-1]
+    if raw in ("true", "false"): return raw == "true"
+    if raw.startswith("[") and raw.endswith("]"):
+        inner = raw[1:-1].strip()
+        return [_parse_value(v) for v in inner.split(",")] if inner else []
+    try: return int(raw.replace("_", ""), 0)
+    except ValueError: pass
+    try: return float(raw.replace("_", ""))
+    except ValueError: pass
+    raise ValueError(f"unsupported TOML value: {raw!r}")
+
+def parse_toml_fallback(text):
+    """Minimal TOML parser for the registry format (Python 3.10 has no tomllib).
+
+    Supports [dotted.sections], key = string/int/float/bool/array, comments.
+    Anything outside that subset raises ValueError instead of guessing.
+    """
+    root, current = {}, None
+    for lineno, raw_line in enumerate(text.splitlines(), 1):
+        line = _strip_comment(raw_line).strip()
+        if not line: continue
+        if line.startswith("[") and line.endswith("]") and "=" not in line:
+            current = root
+            for part in line[1:-1].split("."):
+                part = part.strip().strip("\"'")
+                if not re.fullmatch(r"[A-Za-z0-9_-]+", part):
+                    raise ValueError(f"line {lineno}: bad section {part!r}")
+                current = current.setdefault(part, {})
+            continue
+        m = re.fullmatch(r"([A-Za-z0-9_-]+)\s*=\s*(.+)", line)
+        if not m or current is None:
+            raise ValueError(f"line {lineno}: unsupported TOML: {raw_line.strip()!r}")
+        current[m.group(1)] = _parse_value(m.group(2))
+    return root
+
 def load_registry(path=REGISTRY):
-    try: import tomllib
-    except ModuleNotFoundError: return None
     if not Path(path).is_file(): return None
-    with open(path, "rb") as f: return tomllib.load(f)
+    try:
+        import tomllib
+        with open(path, "rb") as f: return tomllib.load(f)
+    except ModuleNotFoundError:
+        pass  # Python 3.10: stdlib fallback below
+    except Exception:
+        return None
+    try:
+        return parse_toml_fallback(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
