@@ -1,13 +1,13 @@
 # Diretrizes do Repositório (`AGENTS.md`)
 
-Você está trabalhando no repositório oficial da Skill **`ui-ux-orchestrator` v3.1.0**. Siga rigorosamente estas regras ao evoluir qualquer arquivo do projeto:
+Você está trabalhando no repositório oficial da Skill **`ui-ux-orchestrator` v4.0.0**. Siga rigorosamente estas regras ao evoluir qualquer arquivo do projeto:
 
 1. **Orçamento Estrito de Contexto e Escrita em ASD-STE100 Estrito:**
    - O arquivo principal `skills/ui-ux-orchestrator/SKILL.md` deve permanecer **estritamente abaixo de 2.000 tokens** (`< 7.500` bytes).
    - **100% dos arquivos Markdown da Skill** (`SKILL.md`, `references/*.md`, `resources/*.template.md` e `examples/**/*.md`) devem passar em `scripts/ste_linter.py --strict` com **`errors=0` e `warnings=0`**.
    - Utilize frases ativas com até `24` palavras (modo procedural), zero barras `/` ambíguas em prosa, métricas ou normas técnicas para adjetivos e valores padrão explícitos para itens opcionais.
 
-2. **Orquestração Dual (BMAD v7.3 e Standalone), 4 Modos e 3 Tiers:**
+2. **Orquestração Dual (BMAD 7.0.0+ e Standalone), 4 Modos e 3 Tiers:**
    - Suporte obrigatório ao **Caso 1 (BMAD instalado)** com integração pós-PRD e handoffs pré-aprovados para `bmad-agent-ux-designer` (Sally) e `bmad-agent-architect` (Winston), e ao **Caso 2 (Standalone sem BMAD)** com recomendação não-bloqueante de instalação.
    - Fase de codificação idêntica nos Casos 1 e 2 com ondas `depth=1` e verificação final de testes.
    - Preserve os 4 modos no `SKILL.md`: `plan-build`, `refine` (`/polish`, `/distill`, `/bolder`, `/quieter`, `/typeset`), `audit` e `tokens`, além da triagem em 3 Tiers.

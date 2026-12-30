@@ -4,7 +4,7 @@ phase: ux-ui
 tier: standard-or-greenfield
 lang: pt-BR
 ste_mode: procedural
-version: 2.0.0
+version: 4.0.0
 feature: nome-objetivo-da-funcionalidade
 surface_profile: Produto Denso
 archetype: DataGrid

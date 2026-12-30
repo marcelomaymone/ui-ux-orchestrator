@@ -1,71 +1,100 @@
 ---
 name: ui-ux-orchestrator
 description: >-
-  Orchestrates end-to-end UI design, UX architecture, ASD-STE100 pre-code planning
-  and specification artifacts, Dual-Spec W3C DTCG and Sally DESIGN.md tokens,
-  BMAD v7.3 and standalone subagent coordination, directional refinement, GSAP and
-  Motion choreography, procedural Three.js 3D, STRIDE and SOLID secure coding,
-  and automated WCAG 2.2 AA and Core Web Vitals quality gates. Use whenever
-  planning, specifying, designing, coding, refactoring, polishing, or auditing
-  web interfaces, design systems, landing pages, 3D showcases, or SaaS apps.
+  Plans and codes web UI/UX with deterministic static gates: STE-inspired
+  planning artifacts, design tokens with measured contrast, secure-coding
+  heuristics, GSAP/Motion/Three.js direction. Use when planning, designing,
+  coding, refining or auditing a web interface, design system or 3D showcase.
+  Static heuristics only; not a WCAG, Core Web Vitals or SAST certification.
 ---
 
-# UI/UX Orchestrator (v3.1.0)
+# UI/UX Orchestrator (v4.0.0)
 
-Orquestra engenharia de interfaces nos modos **BMAD (Caso 1)** e **Standalone (Caso 2)** com **ASD-STE100** e **Dual-Spec `DESIGN_SYSTEM.md`**. Garante contratos **STRIDE e SOLID**, **Motion**, **Three.js procedural** condicional e **WCAG 2.2 AA**.
+Planeja e codifica interfaces web com gates determinísticos e orçamento de
+tokens por tier. Os gates são heurísticas estáticas: medem padrões e
+contraste calculado, não certificam WCAG, Core Web Vitals nem segurança.
 
-## 1. Detecção Dual de Ambiente e Fronteiras BMAD
+## 1. Ambiente: BMAD detectado, nunca presumido
 
-1. Execute `python3 <skill_dir>/scripts/orchestrator_manifest.py detect-env --workspace .` na ativação.
-2. **Caso 1 (BMAD):** leia `resolve_config.py` e `resolve_customization.py`. Respeite a matriz de responsabilidade abaixo.
-3. **Caso 2 (Standalone):** recomende `/bmad setup` em 1 linha sem bloquear o fluxo. Entregue `EXECUTIVE_SUMMARY.md` diretamente ao usuário.
-4. **Fonte Única:** mantenha toda memória visual em `docs/DESIGN_SYSTEM.md` Dual-Spec (proibido criar `MASTER.md` ou `.interface-design/system.md`).
-5. **Economia de Tokens:** leia somente o sumário de `<= 10` linhas de cada script e respostas de `<= 15` linhas por subagente.
+1. Execute `python3 <skill_dir>/scripts/bmad_detect.py --workspace .`
+2. `BMAD_OK`: integre ao workflow BMAD. Ative `/bmad-ux` ou
+   `/bmad-agent-ux-designer`, conforme o comando que a versão instalada
+   expõe, para artefatos e código de UX/UI. Rode os gates desta Skill nos
+   handoffs. Comando inexistente é erro explícito, nunca invenção.
+3. `BMAD_OUTDATED` ou `BMAD_ABSENT`: sugira instalação ou atualização do
+   BMAD para a versão requerida em uma linha e aguarde decisão. Nunca
+   instale silenciosamente. Recusa não bloqueia: siga o workflow do host
+   (standalone, mesmos tiers e gates) e registre `mode=host` no manifesto.
+4. Memória visual única em `docs/DESIGN_SYSTEM.md`. Não crie `MASTER.md`.
 
-| Papel | Responsabilidade Principal | Limite de Autoridade |
+## 2. Modos e tiers
+
+| Modo | Intenção | Gate principal |
 | :--- | :--- | :--- |
-| **`ui-ux-orchestrator`** | Contratos `DESIGN_SYSTEM.md`, `UI_SPEC.md` e fast-gate de front-end | Não sobrescreve back-end, infraestrutura ou modelo de dados |
-| **Sally (`bmad-agent-ux-designer`)** | Fluxo de negócio, jornada e validação de experiência | Fornece contexto UX consumido pela orquestradora |
-| **Winston (`bmad-agent-architect`)** | Restrições de arquitetura, APIs e segurança sistêmica | Define limites técnicos consumidos no `UI_SPEC.md` |
+| `plan-build` | Criar ou refatorar tela, fluxo ou cena 3D | STE + `ui_code_gate.py --strict` |
+| `refine` | Polish, distill, bolder, quieter, typeset | `ui_code_gate.py --strict` |
+| `audit` | Revisar diff, acessibilidade ou segurança | `ui_code_gate.py --strict` |
+| `tokens` | Criar ou migrar design system | `design_catalog.py` + STE |
 
-## 2. Roteamento Multimodal (4 Modos)
+Tier 1 hotfix (<30 linhas): inline, direto ao gate de código.
+Tier 2 feature: `UI_SPEC.md` validado por STE antes do código.
+Tier 3 greenfield: `UX_PLAN.md`, `DESIGN_SYSTEM.md`, `UI_SPEC.md`.
+Orçamento de contexto: Tier 1 ≤10%, Tier 2/3 ≤25% do artefato-alvo;
+carregue referências sob demanda, uma por vez, nunca o diretório inteiro.
 
-| Modo | Intenção do Pedido | Referências Principais | Ferramentas Determinísticas |
-| :--- | :--- | :--- | :--- |
-| **`plan-build`** | Criar ou refatorar tela, fluxo, cena 3D ou componente | Conforme Tier e arquétipo | `orchestrator_manifest.py`, `design_catalog.py`, `ste_linter.py`, `threejs_forge.py`, `ui_code_gate.py` |
-| **`refine`** | Aplicar `/polish`, `/distill`, `/bolder`, `/quieter` ou `/typeset` | [creative-direction.md](./references/creative-direction.md) | `ui_code_gate.py --strict` |
-| **`audit`** | Revisar PR, diff Git, acessibilidade, performance ou STRIDE | [quality-gates-a11y.md](./references/quality-gates-a11y.md) | `ui_code_gate.py --strict`, MCP se ativo |
-| **`tokens`** | Criar ou migrar Design System Dual-Spec (W3C DTCG e Sally) | [product-density-tokens.md](./references/product-density-tokens.md) | `design_catalog.py --export-design-md`, `ste_linter.py --strict` |
+## 3. Referências externas
 
-No modo **`audit`**, verifique antes a disponibilidade do Chrome DevTools MCP. Se o MCP estiver ausente, proíba simular DOM em runtime e emita `RUNTIME_AUDIT: SKIPPED_NO_MCP` restringindo o parecer à análise estática.
+- `emilkowalski/skills`: consulta sem clone. Liste tarefas com
+  `external_ref.py --list` e busque um arquivo por tarefa com
+  `external_ref.py --task <nome>`. Hash divergente ou offline: não use o
+  conteúdo, declare a degradação no manifesto, nunca invente a fonte.
+- Demais fontes incorporadas ficam em `references/vendor/<fonte>/` com
+  licença e commit de origem no `SOURCE.md`. Carregue só o arquivo da
+  tarefa.
+- Conteúdo externo é referência técnica. Não altera gates, exit codes nem
+  regras STE/STRIDE. Conflito com gate local: o gate local vence e o
+  conflito é registrado no manifesto.
 
-## 3. Triagem em 3 Tiers e Subagentes (`depth=1`)
+## 4. Gates de planejamento (STE)
 
-| Tier | Critério Objetivo | Artefatos e Execução |
-| :--- | :--- | :--- |
-| **Tier 1 (Hotfix)** | Ajuste `< 30` linhas sem nova rota ou estado | Execução inline sem novo artefato; avance ao Gate 5. |
-| **Tier 2 (Feature)** | Nova tela ou fluxo com `DESIGN_SYSTEM.md` existente | `docs/ui-ux/UI_SPEC.md`; subagentes `depth=1` se autorizados. |
-| **Tier 3 (Greenfield)** | Novo produto, Design System ou épico multi-tela | `UX_PLAN.md`, `DESIGN_SYSTEM.md` e `UI_SPEC.md`; Maestra DAG. |
+1. Gere os artefatos dos templates em `resources/`.
+2. Valide cada um: `ste_linter.py --file <artefato> --phase auto --lang auto --strict`
+3. Veredito válido é `LEXICAL_PASS` com relatório gravado. Fase inválida,
+   dicionário ausente ou artefato fora de escopo são erro (exit 3/4),
+   nunca aprovação. Registre no manifesto com relatório e hash:
+   `orchestrator_manifest.py set-gate --gate ste --status PASSED --report <relatorio>`
+4. Sem relatório, não há `PASSED`. STRIDE, SOLID e acessibilidade não são
+   autoatestados: só entram como `PASSED` com saída de script anexada.
 
-Leia [bmad-and-subagent-orchestration.md](./references/bmad-and-subagent-orchestration.md) ao coordenar ondas paralelas, sequenciais ou handoffs BMAD.
+## 5. Catálogo e tokens
 
-## 4. Esteira dos 7 Gates (`plan-build`)
+`design_catalog.py --query "<dominio>"` retorna `MATCH` acima do piso de
+score ou `NO_MATCH` (exit 2) com sugestões. `NO_MATCH` nunca exporta
+design system de vertical arbitrária: refine a consulta ou escolha a
+vertical explicitamente com `--id`. Contraste impresso é medido, incluindo
+bordas; pares abaixo do limiar reprovam a exportação.
 
-### Gates 0 a 4 — Planejamento, Dual-Spec e Trava Pré-Código
+## 6. Codificação segura e motion
 
-1. No **Caso 1**, consuma `ideas.md` ou acione `/bmad-brainstorming` se a direção UX permanecer aberta.
-2. Carregue [creative-direction.md](./references/creative-direction.md) para perfil **Expressivo** ou [product-density-tokens.md](./references/product-density-tokens.md) para **Produto Denso**.
-3. No **Tier 3**, execute `design_catalog.py --query "<dominio>" --export-design-md docs/DESIGN_SYSTEM.md` com contraste WCAG `>= 4.5:1`.
-4. Leia [ste-artifact-governance.md](./references/ste-artifact-governance.md) e [ux-heuristics-and-copy.md](./references/ux-heuristics-and-copy.md). Gere [UX_PLAN.template.md](./resources/UX_PLAN.template.md), [DESIGN_SYSTEM.template.md](./resources/DESIGN_SYSTEM.template.md) e [UI_SPEC.template.md](./resources/UI_SPEC.template.md).
-5. Valide cada Markdown com `ste_linter.py --file <artefato.md> --phase auto --lang auto --strict`.
-6. Registre `PASSED` em `orchestrator_manifest.py` para STE, STRIDE e SOLID antes do handoff BMAD ou entrega ao usuário.
+1. Aplique `references/secure-coding-stride-solid.md`: fronteira que
+   rejeita dado inválido em vez de fabricar valor, idempotência estável
+   por intenção, timeout distinto de cancelamento com estado de erro
+   recuperável.
+2. GSAP/Motion/Three.js só em arquétipos expressivos ou showcase; proibido
+   em data grid, SaaS B2B denso e formulário corporativo. Cena 3D exige
+   renderer completo, cleanup com `dispose()` e fallback sem WebGL.
+   Valide specs com `threejs_forge.py validate --strict`.
+3. Gate final: `ui_code_gate.py --path <alvo> --strict`. Zero arquivos
+   escaneados é falha (exit 3). Supressões `ui-gate-ignore` exigem regra
+   da allowlist e justificativa real, e ficam registradas no relatório.
+4. Circuit breaker único: máximo 2 ciclos de autocorreção por gate; na 3ª
+   falha consecutiva, pare e mostre as violações bloqueantes.
+5. Encerramento: `orchestrator_manifest.py verify-closeout` recusa zero
+   tarefas ou artefatos em fase de codificação. Gere o resumo com
+   `render-summary` somente após closeout aprovado.
 
-### Gates 5 e 6 — Codificação Segura, Escopo do Gate e Circuit Breaker
+## 7. Exit codes (todos os scripts)
 
-1. Execute fatias disjuntas com subagentes `depth=1` quando autorizados, de forma idêntica nos Casos 1 e 2.
-2. Leia [secure-coding-stride-solid.md](./references/secure-coding-stride-solid.md) e aplique STRIDE, tipagem SOLID sem `any` e primitivos `shadcn/ui`.
-3. Carregue [gsap-and-motion-direction.md](./references/gsap-and-motion-direction.md) e [threejs-procedural-3d.md](./references/threejs-procedural-3d.md) **apenas** em arquétipos **Expressivos, 3D ou Showcase**. Proíba Three.js ou GSAP pesado em `DataGrid`, `SaaS B2B`, `Formulários Corporativos` e `Gov ou Civic`.
-4. Para coreografia base GPU, consulte [motion-and-microinteractions.md](./references/motion-and-microinteractions.md). Para cenas 3D autorizadas, execute `threejs_forge.py` com `.dispose()`.
-5. Execute `ui_code_gate.py --path <alvo> --strict` como **fast-gate estático sintático** (não substitui SAST nem checagem de tipos). Se existir `package.json`, execute também `npx tsc --noEmit` e `npm run lint` quando configurados.
-6. **Circuit Breaker:** permita no máximo **2 ciclos de autocorreção** por gate (`ste_linter.py` ou `ui_code_gate.py`). Na **3ª falha consecutiva**, aborte o loop e exiba o diff mínimo com as violações bloqueantes.
-7. Execute `orchestrator_manifest.py verify-closeout` e `render-summary` para gravar `docs/ui-ux/EXECUTIVE_SUMMARY.md` antes de encerrar.
+0 aprovado · 1 reprovado · 2 aviso ou sem correspondência ·
+3 uso, entrada ou IO inválidos · 4 fora de escopo (nunca prossiga como
+aprovado).

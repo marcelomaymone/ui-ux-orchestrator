@@ -30,7 +30,7 @@ Leia apenas o sumário de `<= 10` linhas no `stdout`. A entrega exige veredito `
 ### Gate B — Formulários, Contraste e Matriz dos 9 Estados
 
 - Todo `<input>`, `<select>` e `<textarea>` possui `<label>` visível associado ou `aria-label` em controle icônico (`A11Y_INPUT_NO_LABEL`).
-- Contraste cumpre `>= 4.5:1` em texto normal e `>= 3.0:1` em texto grande e bordas nos temas `light` e `dark` (verificável com `design_catalog.py --pair`).
+- Contraste cumpre `>= 4.5:1` em texto normal e `>= 3.0:1` em texto grande, foco e borda de controle (`border_focus`); divisor decorativo (`border_subtle`) é medido e impresso como informativo, sem gate de 3.0 (WCAG 1.4.11 cobre componentes e gráficos essenciais, não divisores decorativos) — decisão registrada no catálogo nos temas `light` e `dark` (verificável com `design_catalog.py --pair`).
 - Todos os **9 Estados Obrigatórios** estão implementados e verificados sem expor `undefined`, `null` ou `NaN`.
 
 ### Gate C — Core Web Vitals, Motion e Tokens W3C DTCG

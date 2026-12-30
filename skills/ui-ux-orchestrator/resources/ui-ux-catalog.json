@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "catalog_version": "1.0.0",
+  "catalog_version": "4.0.0",
   "description": "Curated WCAG 2.2 AA domain catalog for deterministic UI/UX bootstrap without token bloat.",
+  "border_policy": "border_subtle é divisor decorativo: contraste medido e reportado como informativo, sem gate de 3.0:1 (WCAG 1.4.11 cobre fronteira necessária à identificação do componente). Borda de controle/foco usa border_focus, gate >= 3.0:1 verificado em --verify-contrast. Decisão registrada em 2026-12-30 (Fase 2 do plano v4).",
   "verticals": [
     {
       "id": "fintech",
@@ -45,7 +46,9 @@
         "border_focus": "#60A5FA"
       },
       "chart_guidelines": "Serie temporal em linha com degrau ou area sutil; comparacao monetaria em barras horizontais com tabular-nums.",
-      "stride_focus": "Idempotency-Key em transacoes, confirmacao type-to-confirm em estornos, zero tokens ou PII em URL e localStorage."
+      "stride_focus": "Idempotency-Key em transacoes, confirmacao type-to-confirm em estornos, zero tokens ou PII em URL e localStorage.",
+      "source": "curadoria interna ui-ux-orchestrator (sem fonte externa verificada)",
+      "source_date": "2026-12-30"
     },
     {
       "id": "saas-b2b",
@@ -89,7 +92,9 @@
         "border_focus": "#93C5FD"
       },
       "chart_guidelines": "Piramide invertida com 4 Stat Cards no topo, ate 2 graficos de tendencia e tabela filtravel na base.",
-      "stride_focus": "RBAC visual fail-closed, sincronizacao segura de filtros na URL e protecao contra Open Redirect pos-login."
+      "stride_focus": "RBAC visual fail-closed, sincronizacao segura de filtros na URL e protecao contra Open Redirect pos-login.",
+      "source": "curadoria interna ui-ux-orchestrator (sem fonte externa verificada)",
+      "source_date": "2026-12-30"
     },
     {
       "id": "devtools-ai",
@@ -133,7 +138,9 @@
         "border_focus": "#38BDF8"
       },
       "chart_guidelines": "Histogramas de latencia P95/P99, sparklines compactos e logs virtualizados com busca debounced.",
-      "stride_focus": "Sanitizacao estrita de markdown/output de LLM contra XSS, AbortController em streaming e mascara de API keys."
+      "stride_focus": "Sanitizacao estrita de markdown/output de LLM contra XSS, AbortController em streaming e mascara de API keys.",
+      "source": "curadoria interna ui-ux-orchestrator (sem fonte externa verificada)",
+      "source_date": "2026-12-30"
     },
     {
       "id": "healthcare",
@@ -177,7 +184,9 @@
         "border_focus": "#5EEAD4"
       },
       "chart_guidelines": "Faixas de referencia clinica rotuladas com texto e icone; nunca usar apenas vermelho/verde sem simbolo.",
-      "stride_focus": "Protecao LGPD/HIPAA contra vazamento de PII em URL, cache limpo no logout e prevencao de erro em dosagens."
+      "stride_focus": "Protecao LGPD (dados de saude) contra vazamento de PII em URL, cache limpo no logout e prevencao de erro em dosagens.",
+      "source": "curadoria interna ui-ux-orchestrator (sem fonte externa verificada)",
+      "source_date": "2026-12-30"
     },
     {
       "id": "ecommerce-luxury",
@@ -221,12 +230,14 @@
         "border_focus": "#FDBA74"
       },
       "chart_guidelines": "Barras simples de distribuicao de avaliacoes (1 a 5 estrelas) com contagem numerica tabular.",
-      "stride_focus": "Recalculo integral de preco/frete no servidor, checkout sem distracao e bloqueio de duplo envio no pagamento."
+      "stride_focus": "Recalculo integral de preco/frete no servidor, checkout sem distracao e bloqueio de duplo envio no pagamento.",
+      "source": "curadoria interna ui-ux-orchestrator (sem fonte externa verificada)",
+      "source_date": "2026-12-30"
     },
     {
       "id": "ecommerce-marketplace",
       "name": "High-Volume Marketplace, Catalog & Retail Operations",
-      "keywords": ["marketplace", "catalogo", "varejo", "carrinho", "busca", "ofertas", "estoque", "pedidos", "logistica"],
+      "keywords": ["marketplace", "catalogo", "varejo", "carrinho", "busca", "ofertas", "estoque", "pedidos", "logistica", "flores", "artesanato", "artesanal", "buque", "encomenda"],
       "surface_profile": "Hibrido",
       "primary_archetype": "Ecommerce",
       "secondary_archetypes": ["DataGrid", "Formulario"],
@@ -265,7 +276,9 @@
         "border_focus": "#7DD3FC"
       },
       "chart_guidelines": "Funil de conversao em barras horizontais e comparativo de preco historico em linha limpa.",
-      "stride_focus": "Aspect-ratio reservado em cards (CLS = 0), validacao de filtros da URL e protecao CSRF no carrinho."
+      "stride_focus": "Aspect-ratio reservado em cards (CLS = 0), validacao de filtros da URL e protecao CSRF no carrinho.",
+      "source": "curadoria interna ui-ux-orchestrator (sem fonte externa verificada)",
+      "source_date": "2026-12-30"
     },
     {
       "id": "edtech-lms",
@@ -309,7 +322,9 @@
         "border_focus": "#A5B4FC"
       },
       "chart_guidelines": "Barras de progresso por modulo com rotulo percentual explicito e mapa de constancia acessivel.",
-      "stride_focus": "Autosave resiliente em quizzes contra queda de rede e controles de midia 100% operaveis por teclado."
+      "stride_focus": "Autosave resiliente em quizzes contra queda de rede e controles de midia 100% operaveis por teclado.",
+      "source": "curadoria interna ui-ux-orchestrator (sem fonte externa verificada)",
+      "source_date": "2026-12-30"
     },
     {
       "id": "editorial-media",
@@ -353,7 +368,9 @@
         "border_focus": "#F4F4F5"
       },
       "chart_guidelines": "Tabelas comparativas enxutas e graficos anotados com largura alinhada a coluna de 65ch.",
-      "stride_focus": "Sanitizacao rigorosa de CMS/HTML rico, links externos com rel='noopener noreferrer' e LCP <= 2500ms."
+      "stride_focus": "Sanitizacao rigorosa de CMS/HTML rico, links externos com rel='noopener noreferrer' e LCP <= 2500ms.",
+      "source": "curadoria interna ui-ux-orchestrator (sem fonte externa verificada)",
+      "source_date": "2026-12-30"
     },
     {
       "id": "cybersecurity",
@@ -397,7 +414,9 @@
         "border_focus": "#FBBF24"
       },
       "chart_guidelines": "Distribuicao de severidade por barras empilhadas com rotulos de texto (Critico, Alto, Medio, Baixo).",
-      "stride_focus": "CSP estrita sem scripts inline, RBAC fail-closed, trilha X-Request-ID e virtualizacao de logs massivos."
+      "stride_focus": "CSP estrita sem scripts inline, RBAC fail-closed, trilha X-Request-ID e virtualizacao de logs massivos.",
+      "source": "curadoria interna ui-ux-orchestrator (sem fonte externa verificada)",
+      "source_date": "2026-12-30"
     },
     {
       "id": "gov-civic",
@@ -441,7 +460,9 @@
         "border_focus": "#93C5FD"
       },
       "chart_guidelines": "Tabelas HTML5 acessiveis acompanhando qualquer grafico resumo para leitores de tela.",
-      "stride_focus": "Alvos >= 44x44px, wizards coluna unica com salvamento de rascunho e protecao estrita de CPF/dados pessoais."
+      "stride_focus": "Alvos >= 44x44px, wizards coluna unica com salvamento de rascunho e protecao estrita de CPF/dados pessoais.",
+      "source": "curadoria interna ui-ux-orchestrator (sem fonte externa verificada)",
+      "source_date": "2026-12-30"
     },
     {
       "id": "analytics-bi",
@@ -485,7 +506,9 @@
         "border_focus": "#6EE7B7"
       },
       "chart_guidelines": "Maximo 3 graficos por dobra; diferenciar series por traco + marcador + rotulo direto; evitar pizza > 4 fatias.",
-      "stride_focus": "Error Boundaries por widget de grafico, filtros sincronizados na URL e cancelamento de queries lentas."
+      "stride_focus": "Error Boundaries por widget de grafico, filtros sincronizados na URL e cancelamento de queries lentas.",
+      "source": "curadoria interna ui-ux-orchestrator (sem fonte externa verificada)",
+      "source_date": "2026-12-30"
     },
     {
       "id": "productivity-workspace",
@@ -529,7 +552,9 @@
         "border_focus": "#60A5FA"
       },
       "chart_guidelines": "Burn-up enxuto e contadores de ciclo com numeros tabulares.",
-      "stride_focus": "Optimistic UI com rollback deterministico, Command Palette sem sequestrar atalhos nativos e postMessage restrito."
+      "stride_focus": "Optimistic UI com rollback deterministico, Command Palette sem sequestrar atalhos nativos e postMessage restrito.",
+      "source": "curadoria interna ui-ux-orchestrator (sem fonte externa verificada)",
+      "source_date": "2026-12-30"
     }
   ]
 }

@@ -5,10 +5,10 @@
 
 ## 1. Objetivo da Governança Determinística
 
-Refatorar código por requisitos vagos consome de `5x` a `10x` mais tokens do que validar contratos pré-código. A metodologia STE combinada aos 5 scripts stdlib garante:
+Contratos pré-código validados reduzem retrabalho por ambiguidade (economia de tokens ainda não medida em A/B; nenhum multiplicador é afirmado). O linter STE verifica heuristicamente:
 
-- **Zero Ambiguidade:** bloqueia adjetivos sem métrica, voz passiva sem ator, passos com múltiplos verbos e conectores `/` ambíguos.
-- **Zero Omissão:** exige os 9 estados de UI, tipos concretos e valor padrão explícito em todo item opcional.
+- **Ambiguidade reduzida:** bloqueia adjetivos sem métrica, voz passiva sem ator, passos com múltiplos verbos e conectores `/` ambíguos.
+- **Omissão reduzida:** exige os 9 estados de UI, tipos concretos e valor padrão explícito em todo item opcional.
 - **Economia de Contexto:** grava relatórios JSON completos em disco e imprime no `stdout` até `10` linhas de sumário.
 
 ---
@@ -27,8 +27,11 @@ Refatorar código por requisitos vagos consome de `5x` a `10x` mais tokens do qu
 
 | Código | Status | Ação Obrigatória do Agente |
 | :---: | :--- | :--- |
-| `0` | `PASSED` ou `SKIPPED_OUT_OF_SCOPE` | Prosseguir para a próxima fase do pipeline. |
-| `1` | `FAILED` | Corrigir itens `AUTO_FIX` (até 3 ciclos) e escalar `ASK_USER` em lote único. |
+| `0` | `LEXICAL_PASS`/`PASSED` | Prosseguir. |
+| `2` | `WARNING`/`NO_MATCH` | Revisar; não exportar nem aprovar automaticamente. |
+| `3` | Uso/entrada/IO inválidos | Corrigir a invocação; nunca prosseguir. |
+| `4` | `SKIPPED_OUT_OF_SCOPE` | Parar: artefato fora de escopo não é aprovação. |
+| `1` | `FAILED` | Corrigir itens `AUTO_FIX` (máximo 2 ciclos; 3ª falha para) e escalar `ASK_USER` em lote único. |
 | `2` | `WARNING` | Alertas sem `--strict`; em entregas oficiais execute sempre com `--strict`. |
 | `3` | `ERROR` | Falha de caminho, permissão ou JSON inválido; corrigir invocação CLI. |
 

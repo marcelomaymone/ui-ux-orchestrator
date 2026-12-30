@@ -5,7 +5,7 @@ lang: pt-BR
 ste_mode: descriptive
 vertical_catalog_id: saas-b2b
 color_schemes: light-dark
-version: 3.0.0
+version: 4.0.0
 name: "Design System Dual-Spec"
 description: "Fonte única da verdade compatível com W3C DTCG e com o schema DESIGN.md da Sally."
 colors:

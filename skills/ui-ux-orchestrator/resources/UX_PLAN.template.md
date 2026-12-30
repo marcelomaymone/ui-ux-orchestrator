@@ -10,7 +10,7 @@ upstream_brainstorming_ideas: "none"
 bmad_handoff_targets:
   - bmad-agent-ux-designer
   - bmad-agent-architect
-version: 3.0.0
+version: 4.0.0
 ---
 
 # Plano de UX e Triagem de Ambiguidade (`UX_PLAN.md`)
@@ -36,9 +36,9 @@ Registre todas as premissas assumidas em lote único para evitar ciclos extras. 
 
 | Lacuna Detectada | Padrão Assumido (Fallback Explícito) | Status de Validação |
 | :--- | :--- | :--- |
-| Paginação da listagem (opcional) | Adotar paginação no servidor com padrão de 25 itens por página. | Aprovado por padrão de mercado. |
-| Tema secundário (opcional) | Manter tema claro como padrão com tokens prontos para modo escuro. | Aprovado por padrão de mercado. |
-| Timeout de requisição | Cancelar requisição com `AbortController` após limite de 8000 ms. | Aprovado por padrão de resiliência. |
+| Paginação da listagem (opcional) | Adotar paginação no servidor com padrão de 25 itens por página. | Valor padrão adotado; confirmar com o usuário no handoff. |
+| Tema secundário (opcional) | Manter tema claro como padrão com tokens prontos para modo escuro. | Valor padrão adotado; confirmar com o usuário no handoff. |
+| Timeout de requisição | Cancelar requisição com `AbortController` após limite de 8000 ms. | Valor padrão adotado; confirmar com o usuário no handoff. |
 
 ## 3. Dependências e Pré-Requisitos Técnicos
 
