@@ -62,7 +62,7 @@ smart_defaults:
 ## 4. Contrato de Acessibilidade (WCAG 2.2 AA) e Performance (CWV)
 
 - **Tabelas e Formulários:** `<th>` com `scope="col"` e `aria-sort`, `<label htmlFor>` visível para busca e confirmação, e `<dialog>` fechável com `Escape`.
-- **Metas Core Web Vitals:** `LCP` <= `2500ms`, `INP` <= `200ms` via `debounce` e fatiamento virtual, e `CLS` = `0`.
+- **Metas Core Web Vitals:** `LCP` <= `2500ms`, `INP` <= `200ms` via `debounce` e fatiamento virtual, e `CLS` <= `0.1` (meta, medir em runtime).
 
 ## 5. Matriz Pré-Código de Segurança Frontend (STRIDE)
 

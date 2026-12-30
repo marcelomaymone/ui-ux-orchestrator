@@ -26,9 +26,9 @@ version: 2.0.0
 
 | Lacuna Detectada | Padrão Assumido (Fallback Explícito) | Status de Validação |
 | :--- | :--- | :--- |
-| Moagem selecionada (opcional) | Iniciar com valor padrão `graos` ( Café em Grãos ). | Aprovado por padrão de mercado. |
-| Quantidade inicial (opcional) | Iniciar com valor padrão `1` pacote de `250g` (máximo `10`). | Aprovado por padrão de estoque. |
-| Timeout de reserva | Cancelar requisição com `AbortController` após limite de `8000ms`. | Aprovado por padrão de resiliência. |
+| Moagem selecionada (opcional) | Iniciar com valor padrão `graos` ( Café em Grãos ). | Valor padrão adotado; confirmar com o usuário no handoff. |
+| Quantidade inicial (opcional) | Iniciar com valor padrão `1` pacote de `250g` (máximo `10`). | Valor padrão adotado; confirmar com o usuário no handoff. |
+| Timeout de reserva | Cancelar requisição com `AbortController` após limite de `8000ms`. | Valor padrão adotado; confirmar com o usuário no handoff. |
 
 ## 3. Dependências e Pré-Requisitos Técnicos
 

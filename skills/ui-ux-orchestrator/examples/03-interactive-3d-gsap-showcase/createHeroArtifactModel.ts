@@ -33,7 +33,7 @@ export function createHeroArtifactModel(): ProceduralModelHandle {
   pedestalBaseMesh.name = "pedestalBase";
   pedestalBaseMesh.position.set(0.0, -0.78, 0.0);
   pedestalBaseMesh.rotation.set(0.0, 0.0, 0.0);
-  pivotMap.root.add(pedestalBaseMesh);
+  root.add(pedestalBaseMesh);
   geometries.push(pedestalBaseGeometry);
   materials.push(pedestalBaseMaterial);
 

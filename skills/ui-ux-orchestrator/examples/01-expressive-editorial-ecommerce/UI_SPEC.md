@@ -60,7 +60,7 @@ smart_defaults:
 ## 4. Contrato de Acessibilidade (WCAG 2.2 AA) e Performance (CWV)
 
 - **Semântica Nativa:** Botões `<button type="button">`, `<label for>` visível acima de `<select>` e `<input>`, e `<dialog>` nativo fechável com `Escape`.
-- **Metas Core Web Vitals:** Imagem hero com `width="640"`, `height="480"`, `fetchpriority="high"`, `LCP` <= `2500ms` e `CLS` = `0`.
+- **Metas Core Web Vitals:** Imagem hero com `width="640"`, `height="480"`, `fetchpriority="high"`, `LCP` <= `2500ms` e `CLS` <= `0.1` (meta, medir em runtime).
 
 ## 5. Matriz Pré-Código de Segurança Frontend (STRIDE)
 
